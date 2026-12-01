@@ -18,9 +18,47 @@ function SexyInterrupter:SendMessage(prefix, ...)
     end
 end
 
+-- /si comm: empfangene Addon-Nachrichten der Mitspieler im Chat (an/aus). Kicks zeigt ReceiveInterrupt mit dem Ergebnis.
+local function CommLog(text)
+    DEFAULT_CHAT_FRAME:AddMessage("SI comm: " .. text, 0.53, 0.8, 1);
+end
+
+local function SpellLabel(spellId)
+    local id = tonumber(spellId);
+    local name = id and ((C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)));
+
+    return string.format("%s (%s)", tostring(name or "?"), tostring(spellId));
+end
+
+local function Sender(player, realm, channel)
+    local own = player == UnitName("player");
+
+    return string.format("%s%s%s [%s]", tostring(player), (realm and realm ~= "") and ("-" .. tostring(realm)) or "", own and " (du)" or "", tostring(channel));
+end
+
+function SexyInterrupter:ToggleCommLog()
+    self.commLog = not self.commLog;
+    DEFAULT_CHAT_FRAME:AddMessage("SexyInterrupter: Empfangene Nachrichten " .. (self.commLog and "werden angezeigt (/si comm schaltet aus)" or "aus"), 1, 0.5, 0);
+end
+
 function SexyInterrupter:CommReceived(commPrefix, data, channel, source)
     if commPrefix == 'SexyInterrupter' and data ~= nil then
         local prefix, player, realm, arg1, arg2 = select(2, SexyInterrupter:Deserialize(data));
+
+        if self.commLog then
+            if prefix == 'interrupt' then
+                self.commChannel = channel;   -- für die Zeile in ReceiveInterrupt
+            elseif prefix == 'versioninfo' then
+                CommLog(string.format("Version %s von %s", tostring(arg1), Sender(player, realm, channel)));
+            elseif prefix == 'requestuser' then
+                CommLog(string.format("%s fragt Infos zu %s an", Sender(player, realm, channel), tostring(arg1)));
+            elseif prefix == 'userinfos' then
+                local info = type(arg1) == "table" and arg1 or {};
+                CommLog(string.format("Infos von %s: Klasse %s, Rolle %s", Sender(player, realm, channel), tostring(info.classEN or info.class), tostring(info.role)));
+            else
+                CommLog(string.format("unbekannte Nachricht '%s' von %s", tostring(prefix), Sender(player, realm, channel)));
+            end
+        end
 
         if prefix == 'versioninfo' then
             SexyInterrupter:ReceiveVersionInfo(player, realm, arg1);
@@ -223,6 +261,12 @@ end
 
 function SexyInterrupter:ReceiveInterrupt(player, realm, spellId, cooldown)
     local interrupter = SexyInterrupter:GetInterrupter(player, realm);
+    local log = self.commLog;
+    local head = log and string.format("Kick von %s: %s, Abklingzeit %s s", Sender(player, realm, self.commChannel), SpellLabel(spellId), tostring(cooldown)) or nil;
+
+    if not interrupter and log then
+        CommLog(head .. " -> verworfen: Spieler nicht in der Interrupter-Liste");
+    end
 
     if interrupter then
         spellId = tonumber(spellId);
@@ -243,6 +287,7 @@ function SexyInterrupter:ReceiveInterrupt(player, realm, spellId, cooldown)
         local MAX_PLAUSIBLE_COOLDOWN = 180;
 
         if not spellId or not cooldown or cooldown <= 0 or cooldown > MAX_PLAUSIBLE_COOLDOWN then
+            if log then CommLog(head .. " -> verworfen: Werte unplausibel"); end
             return;
         end
 
@@ -267,7 +312,10 @@ function SexyInterrupter:ReceiveInterrupt(player, realm, spellId, cooldown)
                 readyTime = cooldown + GetTime(),
             };
 
+            if log then CommLog(head .. " -> übernommen"); end
             SexyInterrupter:UpdateInterrupterStatus();
+        elseif log then
+            CommLog(string.format("%s -> ignoriert: laufende Abklingzeit noch %.1f s", head, existing.readyTime - GetTime()));
         end
     end
 end

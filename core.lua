@@ -51,7 +51,7 @@ function SexyInterrupter:RegisterEvents()
     -- geschuetzt: gibt es ein Ereignis auf einem Client nicht, soll nicht das ganze Addon abbrechen
     pcall(self.RegisterEvent, self, "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_INTERRUPTIBLE");
     pcall(self.RegisterEvent, self, "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE");
-    self:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_STOP");
+    self:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_CHANNEL_STOP");   -- wie STOP, dazu der Unterbrecher
     -- Not combat-log-gated (same event family as the above) - see events.lua
     -- for why this replaces COMBAT_LOG_EVENT_UNFILTERED for cooldown detection.
     self:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_SUCCEEDED");

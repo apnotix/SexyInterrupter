@@ -30,7 +30,7 @@ No spreadsheets, no chat spam, no "I thought you had it!" — just a clean rotat
 
 ### 📣 "Interrupt now!" prompt
 - Alert card with a red frame: **your target's name** in large type plus spell icon, spell name and remaining cast time, when it starts casting and it's *your* turn
-- Optional **sound alert** 🔔 (pick any sound from your SharedMedia library, with preview)
+- Optional **sound alert** 🔔 (a game sound or any sound from LibSharedMedia, same choice as in the other Sexy addons, with preview)
 - Optional **screen flash** ⚡ so you can't miss it
 - Message disappears automatically when the cast ends or you change target
 
@@ -52,7 +52,7 @@ Everything lives in **Blizzard's Edit Mode** dialog — drag the window where yo
 | | |
 |---|---|
 | 📐 **Layout** | Window width, bar height, max rows, grow direction (up / down) |
-| 🔤 **Fonts** | Font, size and colour (with live font previews; new: bundled Marcellus and Inter) |
+| 🔤 **Fonts** | Font, size and colour (with live font previews; window titles in Morpheus, text in the bundled Inter) |
 | 🖼️ **Texture** | Status bar texture (via SharedMedia) |
 | 🌈 **Colours** | Bar and font colours, optional **class colours** (background and border are fixed) |
 | 🔔 **Notifications** | Message, sound (with preview), screen flash |
@@ -77,6 +77,11 @@ Settings are saved per profile and survive `/reload` and Edit Mode layout change
 
 ---
 
+## 🎨 Shared style
+With the tick **"Use the shared style (SexyEditMode)"** at the top of the look settings, fonts, title size, bar texture, window border, the frame of the ability icons, background and opacity come from SexyEditMode (/sem › SexyEditMode › Shared style). The font size of the content stays your own. The own options for the rest are hidden then and apply again once the tick is off.
+
+---
+
 ## 🚀 Getting started
 
 1. Install SexyInterrupter and make sure your group members have it too (it works best when everyone does!)
@@ -90,7 +95,9 @@ Settings are saved per profile and survive `/reload` and Edit Mode layout change
 |---|---|
 | `/si` | Open the settings |
 | `/si lock` | Open Edit Mode to move & style the window |
+| `/si comm` | Show the messages received from group members in chat (on/off): kicks with spell, cooldown and whether they were applied, plus versions and player infos |
 | `/si kick` | Manually mark your interrupt as used (backup if auto-detection misses one) |
+| `/si important [ID]` | Shows which spells Blizzard marks as "important" on this client (without ID: searches all spells, out of combat) |
 | `/si version` | Show the installed version |
 
 ---

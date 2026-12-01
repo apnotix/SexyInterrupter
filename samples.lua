@@ -127,12 +127,12 @@ local function ApplyRow(c, i, e)
 	local y = c.top + (i - 1) * (h + RowGap());
 	local iconSize = math.max(12, math.min(20, h - 8));
 
-	r.card:SetColorTexture(Look.CARD[1], Look.CARD[2], Look.CARD[3], ui.window.opacity or Look.CARD[4]);
+	r.card:SetColorTexture(Look.CARD[1], Look.CARD[2], Look.CARD[3], SexyInterrupter:WindowOpacity() or Look.CARD[4]);
 	r:ClearAllPoints();
 	r:SetPoint("TOPLEFT", w, "TOPLEFT", 6, -y);
 	r:SetSize(W - 12, h);
 	r.bar:SetSize(W - 12, h);
-	r.bar:SetStatusBarTexture(LSM:Fetch("statusbar", bars.texture) or "Interface\\Buttons\\WHITE8X8");
+	r.bar:SetStatusBarTexture(SexyInterrupter:BarTexture());
 
 	-- Klassensymbol und Name
 	local showRole = bars.showclassicon and e.role;
@@ -144,7 +144,9 @@ local function ApplyRow(c, i, e)
 	r.role:SetShown(showRole and tc and true or false);
 
 	local outline = ui.outline ~= false and "OUTLINE" or "";
-	r.name:SetFont(LSM:Fetch("font", ui.font) or STANDARD_TEXT_FONT, ui.fontsize, outline);
+	-- RowFont liefert Schrift und Größe; mitten in einer Argumentliste käme nur der erste Wert an, darum erst in Variablen
+	local rowFont, rowSize = SexyInterrupter:RowFont();
+	r.name:SetFont(rowFont, rowSize, outline);
 	r.name:SetShadowColor(0, 0, 0, 1);
 	r.name:SetShadowOffset(1, -1);
 	r.name:ClearAllPoints();
@@ -165,11 +167,13 @@ local function ApplyRow(c, i, e)
 	r.ability:SetTexture(e.icon);
 	r.ability:SetShown(bars.showabilityicon ~= false);
 	r.abilityBorder:ClearAllPoints();
-	r.abilityBorder:SetPoint("TOPLEFT", r.ability, "TOPLEFT", -2, 2);
-	r.abilityBorder:SetPoint("BOTTOMRIGHT", r.ability, "BOTTOMRIGHT", 2, -2);
-	r.abilityBorder:SetColorTexture(Look.WINDOW_EDGE[1], Look.WINDOW_EDGE[2], Look.WINDOW_EDGE[3], 1);
+	local ie = Look.ICON_EDGE or { Look.WINDOW_EDGE[1], Look.WINDOW_EDGE[2], Look.WINDOW_EDGE[3], 1, 2 };
+	local iw = ie[5] or 2;
+	r.abilityBorder:SetPoint("TOPLEFT", r.ability, "TOPLEFT", -iw, iw);
+	r.abilityBorder:SetPoint("BOTTOMRIGHT", r.ability, "BOTTOMRIGHT", iw, -iw);
+	r.abilityBorder:SetColorTexture(ie[1], ie[2], ie[3], (ie[5] or 2) > 0 and ie[4] or 0);
 	r.abilityBorder:SetShown(bars.showabilityicon ~= false);
-	r.cd:SetFont(LSM:Fetch("font", ui.font) or STANDARD_TEXT_FONT, ui.fontsize, outline);
+	r.cd:SetFont(rowFont, rowSize, outline);
 	r.cd.show = bars.showcooldown ~= false;
 	if r.bar.sxCorners then r.bar.sxCorners:SetShown(not ui.window.square); end
 	r.cd:ClearAllPoints();
@@ -277,7 +281,7 @@ function S.list(host, c)
 	if not c.win then
 		local w = CreateFrame("Frame", nil, host, BackdropTemplateMixin and "BackdropTemplate" or nil);
 		w:SetBackdrop(Look.BACKDROP);
-		w:SetBackdropColor(Look.WINDOW_BG[1], Look.WINDOW_BG[2], Look.WINDOW_BG[3], ui.window.opacity or Look.WINDOW_BG[4]);
+		w:SetBackdropColor(Look.WINDOW_BG[1], Look.WINDOW_BG[2], Look.WINDOW_BG[3], SexyInterrupter:WindowOpacity() or Look.WINDOW_BG[4]);
 		w:SetBackdropBorderColor(Look.WINDOW_EDGE[1], Look.WINDOW_EDGE[2], Look.WINDOW_EDGE[3], Look.WINDOW_EDGE[4]);
 		w:SetPoint("TOPLEFT", host, "TOPLEFT");
 		Look.CreateBand(w, L["Interrupts"]);
@@ -291,8 +295,8 @@ function S.list(host, c)
 	end
 
 	local w = c.win;
-	w:SetBackdropColor(Look.WINDOW_BG[1], Look.WINDOW_BG[2], Look.WINDOW_BG[3], ui.window.opacity or Look.WINDOW_BG[4]);
-	w.band:SetColorTexture(0.15, 0.12, 0.07, ui.window.opacity or 0.96);
+	w:SetBackdropColor(Look.WINDOW_BG[1], Look.WINDOW_BG[2], Look.WINDOW_BG[3], SexyInterrupter:WindowOpacity() or Look.WINDOW_BG[4]);
+	w.band:SetColorTexture(0.15, 0.12, 0.07, SexyInterrupter:WindowOpacity() or 0.96);
 
 	-- Kopfzeile und Abstand nach oben (wie SexyInterrupter:ListTopPad)
 	local hide = ui.window.hideHeader and true or false;
@@ -330,7 +334,7 @@ function S.list(host, c)
 	local parts = {
 		{ name = L["Window"], x = 0, y = 0, w = W, h = H, jump = "_pos" },
 		{ name = L["Window opacity"], x = 0, y = 0, w = 6, h = H, jump = L["Window opacity"] },
-		{ name = L["Window opacity"], x = W - 6, y = 0, w = 6, h = H, jump = L["Window opacity"] },
+		{ name = L["Width"], x = W - 6, y = 0, w = 6, h = H, jump = L["Width"], also = { L["Window opacity"] } },
 		{ name = L["Hide header"], x = 0, y = 0, w = W, h = head, jump = L["Hide header"] },
 	};
 
@@ -338,17 +342,20 @@ function S.list(host, c)
 		parts[#parts + 1] = { name = L["Show ready counter"], x = W - 96, y = 3, w = 90, h = head - 6, jump = L["Show ready counter"] };
 	end
 
-	parts[#parts + 1] = { name = L["Bar height"], x = 6, y = c.top, w = W - 12, h = rowsH, jump = L["Bar height"] };
+	parts[#parts + 1] = { name = L["Bar height"], x = 6, y = c.top, w = W - 12, h = rowsH, jump = L["Bar height"],
+		also = { L["Statusbar"], L["Bar color by class"], L["Bar color"], L["Highlight own row"] } };
 
 	for i = 1, n - 1 do
 		parts[#parts + 1] = { name = L["Row spacing"], x = 6, y = c.top + i * (h + gap) - gap - 2, w = W - 12, h = gap + 4, jump = L["Row spacing"] };
 	end
 
 	parts[#parts + 1] = { name = L["Show role icon"], x = 8, y = c.top, w = iconSize + 8, h = rowsH, jump = L["Show role icon"] };
-	parts[#parts + 1] = { name = L["Font size"], x = 8 + iconSize + 8, y = c.top, w = 90, h = rowsH, jump = L["Font size"] };
+	parts[#parts + 1] = { name = L["Font size"], x = 8 + iconSize + 8, y = c.top, w = 90, h = rowsH, jump = L["Font size"],
+		also = { L["Font art"], L["Text outline"], L["Font color"], L["Text color by class"] } };
 
 	if bars.showcooldown ~= false then
-		parts[#parts + 1] = { name = L["Show cooldown number"], x = W - 12 - iconSize - 42, y = c.top, w = 38, h = rowsH, jump = L["Show cooldown number"] };
+		parts[#parts + 1] = { name = L["Show cooldown number"], x = W - 12 - iconSize - 42, y = c.top, w = 38, h = rowsH, jump = L["Show cooldown number"],
+			also = { L["Font size"], L["Font art"], L["Text outline"] } };
 	end
 
 	parts[#parts + 1] = { name = L["Show spell icon"], x = W - 12 - iconSize - 2, y = c.top, w = iconSize + 6, h = rowsH, jump = L["Show spell icon"] };
@@ -404,7 +411,7 @@ function S.card(host, c)
 		w.icon = w:CreateTexture(nil, "OVERLAY");
 		w.icon:SetSize(44, 44);
 		w.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92);
-		w.icon:SetTexture("Interface\Icons\Spell_Shadow_ShadowBolt");
+		w.icon:SetTexture("Interface\\Icons\\Spell_Shadow_ShadowBolt");
 		w.iconBorder:SetPoint("TOPLEFT", w.icon, "TOPLEFT", -2, 2);
 		w.iconBorder:SetPoint("BOTTOMRIGHT", w.icon, "BOTTOMRIGHT", 2, -2);
 
@@ -428,7 +435,7 @@ function S.card(host, c)
 		bar:SetHeight(10);
 		bar:SetPoint("LEFT", w, "BOTTOMLEFT", 18, 21);
 		bar:SetPoint("RIGHT", w.timePill.bg, "LEFT", -6, 0);
-		bar:SetStatusBarTexture(LSM:Fetch("statusbar", "Flat") or "Interface\Buttons\WHITE8X8");
+		bar:SetStatusBarTexture(LSM:Fetch("statusbar", "Flat") or "Interface\\Buttons\\WHITE8X8");
 		bar:SetStatusBarColor(0.94, 0.75, 0.29, 1);
 		bar:SetMinMaxValues(0, CAST_TIME);
 		bar.bg = bar:CreateTexture(nil, "BACKGROUND");
@@ -437,7 +444,7 @@ function S.card(host, c)
 		w.bar = bar;
 
 		local SEM = LibStub("SexyEditMode-1.0", true);
-		if SEM and SEM.ShineBar then SEM:ShineBar(bar); end
+		if SEM and SEM.ShineBar then SEM:ShineBar(bar, { addon = "SexyInterrupter" }); end
 
 		c.t0 = GetTime();
 		local shown = -1;
@@ -502,8 +509,8 @@ function S.card(host, c)
 	local timeW = w.timePill.bg:GetWidth();
 	local parts = {
 		{ name = L["Window"], x = 0, y = 0, w = W, h = H, jump = "_pos" },
-		{ name = L["Glow"], x = 0, y = 0, w = W, h = 8, jump = L["Glow"] },
-		{ name = L["Glow"], x = 0, y = H - 8, w = W, h = 8, jump = L["Glow"] },
+		{ name = L["Glow"], x = 0, y = 0, w = W, h = 8, jump = L["Glow"], also = { L["Glow color"] } },
+		{ name = L["Glow"], x = 0, y = H - 8, w = W, h = 8, jump = L["Glow"], also = { L["Glow color"] } },
 		{ name = L["Card width"], x = W - 8, y = 8, w = 8, h = H - 16, jump = L["Card width"] },
 		{ name = L["Hide header"], x = 0, y = 0, w = W, h = top, jump = L["Hide header"] },
 	};
@@ -525,7 +532,7 @@ function S.card(host, c)
 
 	if n.showBar ~= false then
 		local right = c.showTime and (W - 18 - timeW - 6) or (W - 18);
-		parts[#parts + 1] = { name = L["Show cast bar"], x = 18, y = H - 26, w = right - 18, h = 10, jump = L["Show cast bar"] };
+		parts[#parts + 1] = { name = L["Show cast bar"], x = 18, y = H - 26, w = right - 18, h = 10, jump = L["Show cast bar"], also = { L["Color the cast bar by your interrupt"] } };
 	end
 
 	return { w = W, h = H, parts = parts };
@@ -706,8 +713,8 @@ function S.marks(host, c)
 	end
 
 	local n = #c.entries;
-	local font = LSM:Fetch("font", ui.font) or STANDARD_TEXT_FONT;
-	local texture = LSM:Fetch("statusbar", ui.bars.texture) or "Interface\\Buttons\\WHITE8X8";
+	local font = SexyInterrupter:RowFont();
+	local texture = SexyInterrupter:BarTexture();
 	local fc = ui.fontcolor;
 	local iconSize = ICON_SIZE;
 
@@ -752,7 +759,7 @@ function S.marks(host, c)
 			r.icon:SetShown(m.showIcon ~= false);
 			r.pct:SetShown(m.showPct ~= false);
 
-			local textFont = math.max(8, ui.fontsize - 2);
+			local textFont = math.max(8, select(2, SexyInterrupter:RowFont()) - 2);
 
 			Look.StyleText(r.pct, font, textFont);
 			r.pct:SetTextColor(fc.r, fc.g, fc.b, 1);
@@ -783,7 +790,7 @@ function S.marks(host, c)
 			r.cast:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -8, PAD_Y);
 			r.cast:SetHeight(castH);
 
-			local castFont = math.max(8, ui.fontsize - 3);
+			local castFont = math.max(8, select(2, SexyInterrupter:RowFont()) - 3);
 
 			Look.StyleText(r.castTime, font, castFont);
 			r.castTime:SetWidth(36);
@@ -859,11 +866,13 @@ function S.marks(host, c)
 		end
 
 		if m.showIcon ~= false then
-			parts[#parts + 1] = { name = SymbolName(e.index), x = MARK_PADDING + 10, y = top + PAD_Y + (LINE_H - iconSize) / 2, w = iconSize, h = iconSize, jump = SymbolName(e.index) };
+			parts[#parts + 1] = { name = SymbolName(e.index), x = MARK_PADDING + 10, y = top + PAD_Y + (LINE_H - iconSize) / 2, w = iconSize, h = iconSize, jump = SymbolName(e.index), also = { L["Show marker icon"] } };
 		end
 
 		if m.showCast and e.cast then
-			parts[#parts + 1] = { name = L["Cast bar height"], x = MARK_PADDING + 10, y = top + cardH - PAD_Y - castH, w = inner - 18, h = castH, jump = L["Cast bar height"] };
+			parts[#parts + 1] = { name = L["Cast bar height"], x = MARK_PADDING + 10, y = top + cardH - PAD_Y - castH, w = inner - 18, h = castH, jump = L["Cast bar height"],
+				also = { L["Show cast bars"], L["Interruptible color"], L["Not interruptible color"], L["Color the cast bar by your interrupt"],
+					L["Interrupt on cooldown color"], L["Highlight interruptible casts"], L["Highlight strength"] } };
 
 			if m.showCastName ~= false then
 				parts[#parts + 1] = { name = L["Show cast name"], x = MARK_PADDING + 15, y = top + cardH - PAD_Y - castH, w = 80, h = castH, jump = L["Show cast name"] };

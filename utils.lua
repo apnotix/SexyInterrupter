@@ -170,59 +170,17 @@ function SexyInterrupter:GuessCanInterrupt(interrupter)
 	return SexyInterrupter:CanClassRoleInterrupt(interrupter.classEN, interrupter.role);
 end
 
--- notification.soundFile holds either a LibSharedMedia sound NAME (what the
--- picker stores) or a raw file path (the default). PlaySoundFile only
--- understands paths, so resolve names first.
+-- Alarmton: Auswahl und Abspielen kommen aus SexyEditMode (Sounds.lua dort: Spielsounds und alle Töne aus LibSharedMedia).
+-- notification.soundFile ist "kit:NAME", "lsm:NAME" oder aus älteren Versionen ein LibSharedMedia-Name ohne "lsm:" bzw. ein
+-- Dateipfad; SexyEditMode versteht alle Formen. Der Standardton ist eine Spieldatei: LibSharedMedia nimmt nur Dateien unter
+-- Interface\ an, darum führt SexyEditMode ihn selbst ("Flagge genommen (PvP)"). Unseren eigenen Ton melden wir bei LibSharedMedia an,
+-- so steht er in der Auswahl (auch in den anderen Sexy-Addons).
 local DEFAULT_SOUND_PATH = "Sound\\Spells\\PVPFlagTaken.ogg";
 
--- Spielsounds (SOUNDKIT), zusätzlich zu den LibSharedMedia-Tönen; gespeichert als "kit:NAME"
-local KIT_NAMES = {
-	{ "IG_QUEST_LIST_OPEN", GetLocale() == "deDE" and "Questliste öffnen" or "Quest list open" },
-	{ "READY_CHECK", GetLocale() == "deDE" and "Bereitschaftscheck" or "Ready check" },
-	{ "RAID_WARNING", GetLocale() == "deDE" and "Schlachtzugswarnung" or "Raid warning" },
-	{ "ALARM_CLOCK_WARNING_3", GetLocale() == "deDE" and "Wecker" or "Alarm clock" },
-	{ "MAP_PING", GetLocale() == "deDE" and "Kartenping" or "Map ping" },
-	{ "UI_QUEST_ROLLING_FORWARD_01", GetLocale() == "deDE" and "Quest abgegeben" or "Quest turned in" },
-	{ "TELL_MESSAGE", GetLocale() == "deDE" and "Flüstern" or "Whisper" },
-	{ "AUCTION_WINDOW_OPEN", GetLocale() == "deDE" and "Auktionshaus" or "Auction house" },
-	{ "UI_EPICLOOT_TOAST", GetLocale() == "deDE" and "Epische Beute" or "Epic loot" },
-	{ "IG_PLAYER_INVITE", GetLocale() == "deDE" and "Einladung" or "Invitation" },
-};
+LSM:Register("sound", "SexyInterrupter: Interrupt now", "Interface\\AddOns\\SexyInterrupter\\sounds\\InterruptNow.ogg");
 
-function SexyInterrupter:SoundKitOptions()
-	local list = {};
-
-	for _, kit in ipairs(KIT_NAMES) do
-		if SOUNDKIT and SOUNDKIT[kit[1]] then
-			list[#list + 1] = { value = "kit:" .. kit[1], label = kit[2] };
-		end
-	end
-
-	return list;
-end
-
--- Spielt den gewählten Alarmton: Spielsound ("kit:NAME") oder LibSharedMedia-Name bzw. Dateipfad
 function SexyInterrupter:PlayAlertSound(value)
-	if type(value) == "string" and value:sub(1, 4) == "kit:" then
-		local id = SOUNDKIT and SOUNDKIT[value:sub(5)];
-
-		if id then
-			PlaySound(id, "Master");
-			return;
-		end
-
-		value = nil; -- unbekannt: Standardton
-	end
-
-	PlaySoundFile(self:ResolveSoundPath(value), "Master");
-end
-
-function SexyInterrupter:ResolveSoundPath(value)
-	if not value then
-		return DEFAULT_SOUND_PATH;
-	end
-
-	return LSM:Fetch("sound", value, true) or value;
+	LibStub("SexyEditMode-1.0"):PlaySound(value or DEFAULT_SOUND_PATH, "Master", DEFAULT_SOUND_PATH);
 end
 
 function SexyInterrupter:GetInterrupter(name, realm)
@@ -1119,8 +1077,82 @@ function SexyInterrupter:ClearKicklist()
 end
 
 -- Zauber anderer Gegner (Namensschilder), wie LittleWigs/BigWigs es fuer Trash machen: UNIT_SPELLCAST_* kommt auch fuer "nameplateN".
--- Nur Feinde (keine Spieler) im Kampf, die nicht dein Ziel sind (das Ziel meldet der Hinweis wie bisher), und hoechstens alle 2 Sekunden.
+-- Nur Feinde (keine Spieler) im Kampf, die nicht dein Ziel sind (das Ziel meldet der Hinweis wie bisher), die gegen dich, dein Pet
+-- oder deine Gruppe kaempfen (siehe EngagedWithGroup), und hoechstens alle 2 Sekunden. Vorher reichte "im Kampf": dann meldete das
+-- Addon auch Mobs, die gegen Fremde kaempften und die du nie angegriffen hattest.
 local lastPlateAlert = 0;
+
+local function Readable(value)
+	return not (issecretvalue and issecretvalue(value));
+end
+
+-- Kaempft der Gegner gegen dich oder deine Gruppe? true / false, nil = nicht feststellbar (geheime Werte im Kampf).
+-- 1. Bedrohung: steht jemand aus der Gruppe (auch du oder dein Pet) auf seiner Bedrohungsliste (UnitThreatSituation ~= nil)?
+-- 2. Sein Ziel: greift er dich, dein Pet oder ein Gruppenmitglied an?
+local function EngagedWithGroup(unit)
+	local unknown = false;
+
+	local function OnThreatList(member)
+		if not UnitExists(member) then
+			return false;
+		end
+
+		local ok, situation = pcall(UnitThreatSituation, member, unit);
+
+		if not ok or not Readable(situation) then
+			unknown = true;
+			return false;
+		end
+
+		return situation ~= nil;
+	end
+
+	if OnThreatList("player") or OnThreatList("pet") then
+		return true;
+	end
+
+	if IsInRaid() then
+		for i = 1, GetNumGroupMembers() do
+			if OnThreatList("raid" .. i) or OnThreatList("raidpet" .. i) then
+				return true;
+			end
+		end
+	elseif IsInGroup() then
+		for i = 1, 4 do
+			if OnThreatList("party" .. i) or OnThreatList("partypet" .. i) then
+				return true;
+			end
+		end
+	end
+
+	local victim = unit .. "target";
+	local ok, exists = pcall(UnitExists, victim);
+
+	if ok and Readable(exists) and exists then
+		for _, check in ipairs({
+			function() return UnitIsUnit(victim, "player"); end,
+			function() return UnitIsUnit(victim, "pet"); end,
+			function() return UnitInParty(victim); end,
+			function() return UnitInRaid(victim); end,
+		}) do
+			local okCheck, value = pcall(check);
+
+			if not okCheck or not Readable(value) then
+				unknown = true;
+			elseif value then
+				return true;
+			end
+		end
+	elseif not ok or not Readable(exists) then
+		unknown = true;
+	end
+
+	if unknown then
+		return nil;
+	end
+
+	return false;
+end
 
 function SexyInterrupter:IsPlateCaster(unit)
 	if not unit or not self.db.profile.notification.plateCasts or not unit:find("^nameplate%d+$") then
@@ -1133,6 +1165,18 @@ function SexyInterrupter:IsPlateCaster(unit)
 	end);
 
 	if not ok or not result then
+		return false;
+	end
+
+	-- Nur Gegner, die gegen dich oder deine Gruppe kaempfen. Ist das nicht lesbar (geheime Werte), musst wenigstens du im Kampf sein.
+	local engaged = EngagedWithGroup(unit);
+
+	if self.debug then
+		DEFAULT_CHAT_FRAME:AddMessage(("SI debug: Namensschild %s zaubert, Kampf mit dir/Gruppe: %s"):format(unit,
+			engaged == nil and "nicht lesbar (geheim)" or (engaged and "ja" or "nein")), 1, 0.5, 0);
+	end
+
+	if engaged == false or (engaged == nil and not UnitAffectingCombat("player")) then
 		return false;
 	end
 
@@ -1211,15 +1255,386 @@ local function SecrecyText(value)
 	return tostring(value);
 end
 
+-- Zauberbalken ueber das Dauer-Objekt des Spiels: UnitCastingDuration / UnitChannelDuration liefern ein Objekt, das auch bei geheimen
+-- Zeiten gilt, und StatusBar:SetTimerDuration laesst den Balken damit selbst laufen (kein Rechnen, kein SetValue je Bild). Wirken (cast)
+-- fuellt den Balken, Kanalisieren (channel) leert ihn. channel = nil: erst Wirken, dann Kanalisieren versuchen.
+-- Gibt das Dauer-Objekt zurueck (fuer die Restzeit: dur:GetRemainingDuration()) oder nil, wenn der Client das nicht kann.
+function SexyInterrupter:StartCastTimer(bar, unit, channel)
+	if not (bar.SetTimerDuration and Enum and Enum.StatusBarInterpolation and Enum.StatusBarTimerDirection) then
+		return nil;
+	end
+
+	local dur, isChannel;
+
+	if channel ~= true and UnitCastingDuration then
+		local ok, value = pcall(UnitCastingDuration, unit);
+		dur = ok and value or nil;
+	end
+
+	if not dur and channel ~= false and UnitChannelDuration then
+		local ok, value = pcall(UnitChannelDuration, unit);
+		dur = ok and value or nil;
+		isChannel = dur ~= nil;
+	end
+
+	if not dur then
+		return nil;
+	end
+
+	local direction = isChannel and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime;
+
+	if not pcall(bar.SetTimerDuration, bar, dur, Enum.StatusBarInterpolation.Immediate, direction) then
+		return nil;
+	end
+
+	return dur, isChannel;
+end
+
+-- Der eigene Kick: der erste bekannte Zauber aus SI.interruptSpells (auch im Pet-Zauberbuch), gemerkt bis SPELLS_CHANGED
+function SexyInterrupter:OwnKickSpell()
+	if self.ownKick == nil then
+		self.ownKick = false;
+
+		if IsSpellKnown then
+			for _, spellId in pairs(self.interruptSpells) do
+				if IsSpellKnown(spellId) or IsSpellKnown(spellId, true) then
+					self.ownKick = spellId;
+					break;
+				end
+			end
+		end
+	end
+
+	return self.ownKick or nil;
+end
+
+-- Ist dein Kick bereit? C_Spell.GetSpellCooldownDuration liefert ein Dauer-Objekt, IsZero() daraus einen Wahrheitswert, der im
+-- Kampf geheim sein kann (dann nur fuer Anzeigen, siehe PaintKickReady). nil: kein Kick bekannt oder der Client kann es nicht.
+-- (Wie NaowhForevers Fokus-Zauberbalken. Waehrend der globalen Abklingzeit zaehlt ein Kick, der ihr unterliegt, als nicht bereit.)
+function SexyInterrupter:KickReady()
+	local spellId = self:OwnKickSpell();
+
+	if not (spellId and C_Spell and C_Spell.GetSpellCooldownDuration) then
+		return nil;
+	end
+
+	local ok, cd = pcall(C_Spell.GetSpellCooldownDuration, spellId);
+
+	if not ok or not cd or not cd.IsZero then
+		return nil;
+	end
+
+	local ok2, ready = pcall(cd.IsZero, cd);
+
+	if not ok2 then
+		return nil;
+	end
+
+	return ready;
+end
+
+-- Faerbt einen Zauberbalken: Kick bereit -> ready, sonst cooldown (Tabellen { r, g, b }). Ein geheimer Wahrheitswert geht ueber
+-- C_CurveUtil.EvaluateColorFromBoolean in eine Farbe. false, wenn es nichts zu faerben gab (kein Kick bekannt, Client kann es nicht).
+function SexyInterrupter:PaintKickReady(bar, ready, cooldown)
+	local tex = bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture();
+
+	if not tex then
+		return false;
+	end
+
+	local state = self:KickReady();
+
+	if issecretvalue and issecretvalue(state) then
+		if not (C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean and CreateColor) then
+			return false;
+		end
+
+		self.kickColors = self.kickColors or { CreateColor(1, 1, 1, 1), CreateColor(1, 1, 1, 1) };
+		self.kickColors[1]:SetRGBA(ready.r, ready.g, ready.b, 1);
+		self.kickColors[2]:SetRGBA(cooldown.r, cooldown.g, cooldown.b, 1);
+
+		local ok, color = pcall(C_CurveUtil.EvaluateColorFromBoolean, state, self.kickColors[1], self.kickColors[2]);
+
+		if not ok or not color then
+			return false;
+		end
+
+		return pcall(function() tex:SetVertexColor(color:GetRGBA()); end);
+	end
+
+	if state == nil then
+		return false;
+	end
+
+	local col = state and ready or cooldown;
+	tex:SetVertexColor(col.r, col.g, col.b, 1);
+
+	return true;
+end
+
+-- Den Zeitgeber wieder vom Balken nehmen, bevor er mit SetMinMaxValues/SetValue gefuellt wird (Vorschau, alter Weg): sonst laeuft
+-- der Balken mit dem alten Dauer-Objekt weiter (ClearTimerDuration, wie NaowhForevers Fokus-Zauberbalken)
+function SexyInterrupter:ClearCastTimer(bar)
+	if bar and bar.ClearTimerDuration then
+		pcall(bar.ClearTimerDuration, bar);
+	end
+end
+
+-- /si debug: markiert Blizzard den Zauber als "wichtig"? C_Spell.IsSpellImportant (ForeverAuras reicht damit auch geheime IDs durch).
+-- Ein geheimer Wahrheitswert wird ueber die Transparenz eines Hilfsrahmens (SetAlphaFromBoolean) lesbar gemacht, falls das geht.
+local function BoolText(fn, spellId)
+	if not fn then
+		return "API fehlt";
+	end
+
+	local ok, value = pcall(fn, spellId);
+
+	if not ok then
+		return "Fehler: " .. tostring(value);
+	end
+
+	if value == nil then
+		return "nil";
+	end
+
+	if not (issecretvalue and issecretvalue(value)) then
+		return tostring(value);
+	end
+
+	SexyInterrupter.boolProbe = SexyInterrupter.boolProbe or CreateFrame("Frame");
+	local probe = SexyInterrupter.boolProbe;
+
+	if probe.SetAlphaFromBoolean then
+		pcall(probe.SetAlphaFromBoolean, probe, value, 1, 0);
+		local a = probe:GetAlpha();
+
+		if type(a) == "number" and not (issecretvalue and issecretvalue(a)) then
+			return (a > 0.5 and "true" or "false") .. " (ueber Transparenz, Wert geheim)";
+		end
+	end
+
+	return "geheim (Wert nur fuer die Anzeige)";
+end
+
+local function HelpfulFn()
+	return (C_Spell and C_Spell.IsSpellHelpful) or IsHelpfulSpell;
+end
+
+local function ImportantText(spellId)
+	return BoolText(C_Spell and C_Spell.IsSpellImportant, spellId);
+end
+
+local function HelpfulText(spellId)
+	return BoolText(HelpfulFn(), spellId);
+end
+
+-- /si important [ID]: Was markiert Blizzard auf diesem Client ueberhaupt als "wichtig"? Mit ID: nur dieser Zauber. Ohne ID werden
+-- alle Zauber-IDs bis SCAN_MAX in Happen je Frame abgefragt (nur ausserhalb des Kampfes, dort ist das Ergebnis lesbar) und die
+-- Treffer mit Namen ausgegeben. Stand Forever (Nov. 2026): 32486 Zauber, keiner markiert; darum gibt es keinen Filter danach.
+local SCAN_MAX, SCAN_STEP, SCAN_SHOW = 1500000, 8000, 30
+
+local function SpellNameOf(id)
+	if C_Spell and C_Spell.GetSpellName then
+		return C_Spell.GetSpellName(id);
+	end
+
+	return GetSpellInfo and (GetSpellInfo(id)) or nil;
+end
+
+function SexyInterrupter:ScanImportantSpells(arg)
+	local function Say(text, r, g, b)
+		DEFAULT_CHAT_FRAME:AddMessage("SexyInterrupter: " .. text, r or 1, g or 0.5, b or 0);
+	end
+
+	if not (C_Spell and C_Spell.IsSpellImportant) then
+		Say("C_Spell.IsSpellImportant gibt es auf diesem Client nicht.");
+		return;
+	end
+
+	local id = tonumber(arg);
+
+	if id then
+		Say(string.format("%d %s: wichtig=%s", id, tostring(SpellNameOf(id) or "?"), ImportantText(id)));
+		return;
+	end
+
+	if self.importantScan then
+		Say("Die Suche läuft schon.");
+		return;
+	end
+
+	if InCombatLockdown() then
+		Say("Bitte außerhalb des Kampfes: im Kampf ist das Ergebnis geheim.");
+		return;
+	end
+
+	local scan = { next = 1, spells = 0, found = 0, secret = 0, errors = 0 };
+	self.importantScan = scan;
+	Say(string.format("Suche Zauber, die Blizzard als wichtig markiert (IDs 1 bis %d) ...", SCAN_MAX));
+
+	local function Finish(stopped)
+		self.importantScan = nil;
+		Say(string.format("%s: %d Zauber geprüft, %d als wichtig markiert%s%s.", stopped and "Abgebrochen (Kampf)" or "Fertig",
+			scan.spells, scan.found, scan.secret > 0 and (", " .. scan.secret .. " geheim") or "",
+			scan.errors > 0 and (", " .. scan.errors .. " Fehler") or ""));
+
+		if not stopped and scan.found == 0 then
+			Say("Auf diesem Client markiert Blizzard keinen Zauber als wichtig.");
+		elseif scan.found > SCAN_SHOW then
+			Say(string.format("(nur die ersten %d gezeigt)", SCAN_SHOW));
+		end
+	end
+
+	local function Step()
+		if InCombatLockdown() then
+			Finish(true);
+			return;
+		end
+
+		local last = math.min(scan.next + SCAN_STEP - 1, SCAN_MAX);
+
+		for i = scan.next, last do
+			local name = SpellNameOf(i);
+
+			if name then
+				scan.spells = scan.spells + 1;
+
+				local ok, value = pcall(C_Spell.IsSpellImportant, i);
+
+				if not ok then
+					scan.errors = scan.errors + 1;
+				elseif issecretvalue and issecretvalue(value) then
+					scan.secret = scan.secret + 1;
+				elseif value then
+					scan.found = scan.found + 1;
+
+					if scan.found <= SCAN_SHOW then
+						Say(string.format("  %d %s", i, name), 0.3, 0.9, 0.4);
+					end
+				end
+			end
+		end
+
+		scan.next = last + 1;
+
+		if scan.next > SCAN_MAX then
+			Finish(false);
+		else
+			C_Timer.After(0, Step);
+		end
+	end
+
+	Step();
+end
+
+-- /si debug: Kaestchen oben auf dem Bildschirm. Zeigt je Zauber den Namen und, ob er auf Verbuendete zielt
+-- (C_Spell.IsSpellHelpful: bei Gegnern praktisch immer Heilung oder Staerkung). Das Ergebnis ist im Kampf geheim und laesst
+-- sich nicht lesen, wohl aber anzeigen: "FREUNDLICH" (gruen) und "feindlich" (grau) folgen ihm ueber SetAlphaFromBoolean,
+-- es ist immer genau eines sichtbar. Darunter, wenn die ID lesbar ist, was die Beschreibung sagt (wie "Nur Heilzauber").
+local PROBE_SECONDS = 4
+
+function SexyInterrupter:ShowHelpfulProbe(spellId, castName)
+	local f = self.helpfulBox;
+
+	if not f then
+		f = CreateFrame("Frame", "SexyInterrupterHelpfulProbe", UIParent);
+		f:SetSize(240, 66);
+		f:SetPoint("TOP", UIParent, "TOP", 0, -160);
+		f:SetFrameStrata("HIGH");
+		f.bg = f:CreateTexture(nil, "BACKGROUND");
+		f.bg:SetAllPoints();
+		f.bg:SetColorTexture(0.06, 0.05, 0.04, 0.85);
+		f.spell = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall");
+		f.spell:SetPoint("TOP", f, "TOP", 0, -6);
+		f.spell:SetWidth(228);
+		f.spell:SetWordWrap(false);
+		f.desc = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall");
+		f.desc:SetPoint("BOTTOM", f, "BOTTOM", 0, 6);
+		f.desc:SetWidth(228);
+		f.desc:SetWordWrap(false);
+
+		-- Die beiden Beschriftungen sitzen in eigenen Frames: SetAlphaFromBoolean gibt es sicher an Frames
+		local function Label(text, r, g, b)
+			local holder = CreateFrame("Frame", nil, f);
+			holder:SetAllPoints(f);
+			holder.text = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge");
+			holder.text:SetPoint("CENTER", f, "CENTER", 0, 0);
+			holder.text:SetTextColor(r, g, b);
+			holder.text:SetText(text);
+			return holder;
+		end
+
+		f.yes = Label("FREUNDLICH (Heilung?)", 0.3, 0.9, 0.4);
+		f.no = Label("feindlich", 0.6, 0.6, 0.6);
+		f.unknown = Label("?", 0.9, 0.6, 0.3);
+		f:Hide();
+		self.helpfulBox = f;
+	end
+
+	if not pcall(f.spell.SetText, f.spell, castName) then
+		f.spell:SetText("?");
+	end
+
+	local fn = HelpfulFn();
+	local ok, value = false, nil;
+
+	if fn then
+		ok, value = pcall(fn, spellId);
+	end
+
+	f.yes:SetAlpha(0);
+	f.no:SetAlpha(0);
+	f.unknown:SetAlpha(0);
+
+	if not ok or value == nil then
+		f.unknown.text:SetText(not fn and "API fehlt" or (ok and "keine Antwort" or "Fehler"));
+		f.unknown:SetAlpha(1);
+	elseif issecretvalue and issecretvalue(value) then
+		local shown = f.yes.SetAlphaFromBoolean and pcall(f.yes.SetAlphaFromBoolean, f.yes, value, 1, 0)
+			and pcall(f.no.SetAlphaFromBoolean, f.no, value, 0, 1);
+
+		if not shown then
+			f.yes:SetAlpha(0);
+			f.no:SetAlpha(0);
+			f.unknown.text:SetText("geheim, nicht anzeigbar");
+			f.unknown:SetAlpha(1);
+		end
+	else
+		f.yes:SetAlpha(value and 1 or 0);
+		f.no:SetAlpha(value and 0 or 1);
+	end
+
+	-- Zweite Meinung, nur mit lesbarer ID: Beschreibung des Zaubers (dieselbe Pruefung wie "Nur Heilzauber")
+	if spellId ~= nil and not (issecretvalue and issecretvalue(spellId)) then
+		local heal, method = self:IsHealingSpell(spellId);
+		f.desc:SetText(string.format("Heilzauber: %s (%s)", heal == nil and "?" or (heal and "ja" or "nein"), method or "nicht feststellbar"));
+	else
+		f.desc:SetText("ID geheim: nur die Antwort oben");
+	end
+
+	f:Show();
+	f.token = (f.token or 0) + 1;
+
+	local token = f.token;
+
+	C_Timer.After(PROBE_SECONDS, function()
+		if f.token == token then
+			f:Hide();
+		end
+	end);
+end
+
 function SexyInterrupter:DebugSecrecy(unit, spellId, castName)
+	self:ShowHelpfulProbe(spellId, castName);
 	local secretId = issecretvalue and issecretvalue(spellId);
 	local parts = {};
 
 	-- Gemessen auf dem Forever-Client: mit einer geheimen ID lehnen beide Abfragen ab ("Secret values are only allowed during untainted
 	-- execution for this argument"). Dann gar nicht erst fragen, die Zeile sagt es kurz.
 	if secretId then
-		DEFAULT_CHAT_FRAME:AddMessage(string.format("SI debug: Zauber %s von %s (ID geheim) | Abfrage mit geheimer ID nicht erlaubt | Kampf=%s",
-			(issecretvalue and issecretvalue(castName)) and "geheim" or tostring(castName), unit, tostring(InCombatLockdown())), 0.6, 0.8, 1);
+		DEFAULT_CHAT_FRAME:AddMessage(string.format("SI debug: Zauber %s von %s (ID geheim) | Abfrage mit geheimer ID nicht erlaubt | freundlich=%s | wichtig=%s | Kampf=%s",
+			(issecretvalue and issecretvalue(castName)) and "geheim" or tostring(castName), unit, HelpfulText(spellId), ImportantText(spellId),
+			tostring(InCombatLockdown())), 0.6, 0.8, 1);
 
 		return;
 	end
@@ -1237,6 +1652,9 @@ function SexyInterrupter:DebugSecrecy(unit, spellId, castName)
 	else
 		parts[#parts + 1] = "jetzt geheim=API fehlt";
 	end
+
+	parts[#parts + 1] = "freundlich=" .. HelpfulText(spellId);
+	parts[#parts + 1] = "wichtig=" .. ImportantText(spellId);
 
 	local readable = castName;
 

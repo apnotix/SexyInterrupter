@@ -211,15 +211,19 @@ local function StyleOutlined(fs, font, size)
 	fs:SetShadowOffset(1, -1);
 end
 
+-- Gemeinsamer Stil von SexyEditMode (Haken "Gemeinsamen Stil nutzen"), siehe SexyInterrupter:UpdateSharedStyle weiter unten
+local shared;
+
 local function TitleFont()
-	return LSM:Fetch("font", "Marcellus");
+	-- Morpheus (Spielschrift, bei LibSharedMedia angemeldet) wie in allen Sexy-Fenstern
+	return shared and shared.titleFont or LSM:Fetch("font", "Morpheus", true) or "Fonts\\MORPHEUS.TTF";
 end
 
 -- Flache Leistentextur (ohne Glanzverlauf), neuer Standard für die Leisten
 LSM:Register("statusbar", "Flat", FLAT);
 
 local function TextFont()
-	return LSM:Fetch("font", "Inter");
+	return shared and shared.textFont or LSM:Fetch("font", "Inter");
 end
 
 -- Etikett (Pille): Fläche plus Text, p:Set(tone, text) färbt und passt die Breite an.
@@ -268,7 +272,7 @@ local function CreateBand(frame, title, bandColor, titleColor)
 	frame.band = band;
 
 	frame.title = frame:CreateFontString(nil, "OVERLAY");
-	frame.title:SetFont(TitleFont(), 14, "");
+	frame.title:SetFont(TitleFont(), 14 + (shared and shared.titleDelta or 0), "");   -- Überschrift: Unterschied aus dem gemeinsamen Stil
 	frame.title:SetTextColor(tc[1], tc[2], tc[3]);
 	frame.title:SetPoint("LEFT", band, "LEFT", 8, 0);
 	frame.title:SetText(title);
@@ -317,11 +321,65 @@ local BACKDROP = {
 
 local WINDOW_BG = { 0.08, 0.065, 0.05, 0.96 };
 local WINDOW_EDGE = { 0.42, 0.34, 0.15, 1 };
+local ICON_EDGE = { 0.42, 0.34, 0.15, 1, 2 };   -- Rahmen um das Fähigkeiten-Icon: r, g, b, a, Stärke in px
+local DEFAULT_BG, DEFAULT_EDGE, DEFAULT_ICON = { unpack(WINDOW_BG) }, { unpack(WINDOW_EDGE) }, { unpack(ICON_EDGE) };
+
+-- Gemeinsamer Stil: WINDOW_BG, WINDOW_EDGE und ICON_EDGE werden an Ort und Stelle überschrieben (auch die Vorschau liest sie über
+-- SexyInterrupter.Look), Schriften liefern TitleFont, TextFont und SexyInterrupter:RowFont. Ohne Haken gelten wieder die festen
+-- Werte und die eigenen Einstellungen (Schriftart, Schriftgröße, Deckkraft).
+function SexyInterrupter:UpdateSharedStyle()
+	shared = SEM.StyleOn and SEM:StyleOn("SexyInterrupter") and SEM:GetStyle() or nil;
+
+	local bg = shared and { shared.bg[1], shared.bg[2], shared.bg[3], shared.opacity } or DEFAULT_BG;
+	local edge = shared and shared.borderColor or DEFAULT_EDGE;
+	local icon = shared and { shared.icon.r, shared.icon.g, shared.icon.b, shared.icon.a, shared.icon.size } or DEFAULT_ICON;
+
+	for i = 1, 4 do
+		WINDOW_BG[i], WINDOW_EDGE[i] = bg[i], edge[i];
+	end
+
+	for i = 1, 5 do
+		ICON_EDGE[i] = icon[i];
+	end
+end
+
+function SexyInterrupter:SharedStyle()
+	return shared;
+end
+
+-- Schrift der Zeilen (Pfad, Größe): Schriftart aus dem gemeinsamen Stil oder der eigenen Wahl, die Größe immer die eigene
+function SexyInterrupter:RowFont()
+	local ui = self.db.profile.ui;
+
+	if shared then
+		return shared.textFont, ui.fontsize;
+	end
+
+	return LSM:Fetch("font", ui.font) or STANDARD_TEXT_FONT, ui.fontsize;
+end
+
+-- Textur der Leisten (Interrupter-Zeilen, Markierungen): gemeinsamer Stil oder die eigene Wahl ("Statusbar")
+function SexyInterrupter:BarTexture()
+	if shared and shared.barTexture then
+		return shared.barTexture;
+	end
+
+	return LSM:Fetch("statusbar", self.db.profile.ui.bars.texture) or "Interface\\Buttons\\WHITE8X8";
+end
+
+-- Deckkraft der Liste: gemeinsamer Stil oder die eigene Einstellung (nil = fester Wert)
+function SexyInterrupter:WindowOpacity()
+	if shared then
+		return shared.opacity;
+	end
+
+	return self.db.profile.ui.window.opacity;
+end
 
 local function ApplyBackdrop(frame, alphaOverride)
 	-- die Liste hat eine einstellbare Deckkraft (die Markierungen reichen ihre eigene herein); andere Fenster nutzen den festen Wert
 	local p = SexyInterrupter.db and SexyInterrupter.db.profile;
-	local custom = alphaOverride or (frame == SexyInterrupterAnchor and p and p.ui.window.opacity) or nil;
+	local custom = alphaOverride or (frame == SexyInterrupterAnchor and p and SexyInterrupter:WindowOpacity()) or nil;
 	local alpha = custom or WINDOW_BG[4];
 
 	-- Titelband gehört dazu, sonst wäre nur der Rand durchsichtig
@@ -329,7 +387,7 @@ local function ApplyBackdrop(frame, alphaOverride)
 		frame.band:SetColorTexture(BAND[1], BAND[2], BAND[3], custom);
 	end
 
-	frame:SetBackdrop(BACKDROP);
+	frame:SetBackdrop(shared and shared.backdrop or BACKDROP);
 	frame:SetBackdropColor(WINDOW_BG[1], WINDOW_BG[2], WINDOW_BG[3], alpha);
 	frame:SetBackdropBorderColor(WINDOW_EDGE[1], WINDOW_EDGE[2], WINDOW_EDGE[3], WINDOW_EDGE[4]);
 end
@@ -337,7 +395,7 @@ end
 SexyInterrupter.Look = {
 	HEAD = HEAD, CARD = CARD, DIVIDER = DIVIDER, TONES = TONES,
 	MakePill = MakePill, CreateBand = CreateBand, TextFont = TextFont, TitleFont = TitleFont, StyleText = StyleText,
-	BACKDROP = BACKDROP, WINDOW_BG = WINDOW_BG, WINDOW_EDGE = WINDOW_EDGE, COOLING = COOLING,   -- für die Vorschau (samples.lua)
+	BACKDROP = BACKDROP, WINDOW_BG = WINDOW_BG, WINDOW_EDGE = WINDOW_EDGE, ICON_EDGE = ICON_EDGE, COOLING = COOLING,   -- für die Vorschau (samples.lua)
 };
 SexyInterrupter.SoftClassColor = SoftClassColor;
 
@@ -463,6 +521,7 @@ local function CreateAlertCard(addon)
 
 	p.spellPill = MakePill(p);
 	p.timePill = MakePill(p);
+
 	p.spellPill.bg:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -6);
 	p.timePill.bg:SetPoint("LEFT", p.spellPill.bg, "RIGHT", 6, 0);
 
@@ -547,7 +606,19 @@ local function CreateAlertCard(addon)
 	bar.bg:SetColorTexture(0.21, 0.19, 0.14, 1);
 	bar:Hide();
 	p.bar = bar;
-	if SEM.ShineBar then SEM:ShineBar(bar); end
+	if SEM.ShineBar then SEM:ShineBar(bar, { addon = "SexyInterrupter" }); end
+
+	local CARD_GOLD = { r = 0.94, g = 0.75, b = 0.29 };
+	local CARD_COOLDOWN = { r = 0.62, g = 0.30, b = 0.26 };
+
+	-- Balkenfarbe nach deinem Kick: bereit gold, klingt ab rot (geht auch mit geheimem Wert); sonst immer gold
+	function c:UpdateKickColor()
+		local p = self.panel;
+
+		if addon.db.profile.notification.kickColor == false or self.previewing or not addon:PaintKickReady(p.bar, CARD_GOLD, CARD_COOLDOWN) then
+			p.bar:SetStatusBarColor(CARD_GOLD.r, CARD_GOLD.g, CARD_GOLD.b, 1);
+		end
+	end
 
 	function c:ShowAlert(targetName, spellName, texture, endTime, seconds, startTime)
 		local p = self.panel;
@@ -595,8 +666,9 @@ local function CreateAlertCard(addon)
 		-- Restzeit, und SetFormattedText nimmt auch geheime Zahlen
 		self.durUnit = nil;
 
+		-- (die Einheit, die zaubert: das Ziel oder, bei Zaubern anderer Gegner, ihr Namensschild)
 		if not self.endAt and endTime ~= nil and (UnitCastingDuration or UnitChannelDuration) then
-			self.durUnit = "target";
+			self.durUnit = addon.alertUnit or "target";
 		end
 
 		if self.endAt then
@@ -618,9 +690,13 @@ local function CreateAlertCard(addon)
 		end
 
 		self.barOn = false;
+		addon:ClearCastTimer(p.bar);
 		p.bar:Hide();
 
-		if startTime ~= nil and endTime ~= nil then
+		-- Balken ueber das Dauer-Objekt des Spiels (laeuft von selbst, auch mit geheimen Zeiten); sonst wie bisher ueber die Zeiten
+		if (startTime ~= nil or endTime ~= nil) and addon:StartCastTimer(p.bar, addon.alertUnit or "target") then
+			p.bar:Show();
+		elseif startTime ~= nil and endTime ~= nil then
 			self.barOn = pcall(p.bar.SetMinMaxValues, p.bar, startTime, endTime);
 
 			if self.barOn then
@@ -630,6 +706,7 @@ local function CreateAlertCard(addon)
 		end
 
 		self:ApplyLook();
+		self:UpdateKickColor();
 		p:Show();
 	end
 
@@ -649,8 +726,10 @@ local function CreateAlertCard(addon)
 		p.bar:ClearAllPoints();
 		p.bar:SetPoint("LEFT", p, "BOTTOMLEFT", 18, 21);
 		p.bar:SetPoint("RIGHT", p.timePill.bg, "LEFT", -6, 0);
+		SexyInterrupter:ClearCastTimer(p.bar);
 		p.bar:SetMinMaxValues(0, 1);
 		p.bar:SetValue(0.6);
+		p.bar:SetStatusBarColor(CARD_GOLD.r, CARD_GOLD.g, CARD_GOLD.b, 1);
 		p.bar:Show();
 		self:ApplyLook();
 		p:Show();
@@ -672,6 +751,14 @@ local function CreateAlertCard(addon)
 		if self.hideAt and now >= self.hideAt then
 			self:HideAlert();
 			return;
+		end
+
+		-- Kick-Farbe zehnmal je Sekunde (der Kick kann bereit werden)
+		self.slowAt = (self.slowAt or 0) + elapsed;
+
+		if self.slowAt >= 0.1 then
+			self.slowAt = 0;
+			self:UpdateKickColor();
 		end
 
 		if self.endAt and addon.db.profile.notification.showTime ~= false then
@@ -734,6 +821,8 @@ function SexyInterrupter:LiveEntry(getFrame, getBand, bodyJump)
 end
 
 function SexyInterrupter:CreateUi()
+	self:UpdateSharedStyle();   -- gemeinsamer Stil vor dem ersten Rahmen und den ersten Schriften
+
 	-- Einmalig: statt der schlichten Standardtextur "Flat" die neue Leistentextur "Sexy" (eigene Wahl bleibt)
 	local bars = self.db.profile.ui.bars;
 	if not bars.sexyTexture then
@@ -831,6 +920,14 @@ function SexyInterrupter:CreateUi()
 	-- Nach den SetPoint-Aufrufen oben registrieren, damit die berechnete Startposition gilt.
 	-- Gemeinsames Einstellungsfenster (Addon SexyEditMode, /sem); ohne das Addon bleibt alles beim Alten
 	if SEM.RegisterAddon then SEM:RegisterAddon("SexyInterrupter", { title = "SexyInterrupter" }); end
+
+	if SEM.RegisterStyleUser then
+		SEM:RegisterStyleUser("SexyInterrupter", { title = "SexyInterrupter", apply = function()
+			SexyInterrupter:UpdateSharedStyle();
+			SexyInterrupter:UpdateFrames();
+			SexyInterrupter:UpdateInterrupterStatus();
+		end });
+	end
 	SEM:Register(f, {
 		name = L["Addon name"] .. " " .. L["Window"],
 		addon = "SexyInterrupter", group = "si", groupName = "SexyInterrupter",
@@ -838,7 +935,7 @@ function SexyInterrupter:CreateUi()
 		db = self.db.profile.ui.editModeAnchorDB,
 		sample = SexyInterrupterSamples and SexyInterrupterSamples.list,   -- Vorschau im Einstellungsfenster: eigenes Fenster mit eigener Logik (samples.lua)
 		settings = SexyInterrupter.MarkBehavior(self:AnchorSettings(), {
-			L["Show in combat only"], L["Active when solo"], L["Grow direction"] or "Grow direction",
+			L["Ignore healers"], L["Fixed rotation order"], L["Show in combat only"], L["Active when solo"], L["Grow direction"] or "Grow direction",
 			L["Show minimap icon"] or "Show minimap icon",
 		}),
 		onEditMode = function() SexyInterrupter:UpdateFrames(); end,
@@ -982,11 +1079,9 @@ local function MediaSelect(label, mediaType, getFn, setFn)
 
 		local list = {};
 
-		-- Spielsounds stehen oben in der Liste, danach die Töne aus LibSharedMedia
+		-- Töne: gemeinsame Auswahl von SexyEditMode (Spielsounds, danach die Töne aus LibSharedMedia)
 		if mediaType == "sound" then
-			for _, kit in ipairs(SexyInterrupter:SoundKitOptions()) do
-				list[#list + 1] = kit;
-			end
+			return SEM:SoundOptions();
 		end
 
 		for _, name in ipairs(names) do
@@ -1057,10 +1152,36 @@ SexyInterrupter.EditModeHelpers = {
 -- Einstellungen des Fensters "Interrupts"
 function SexyInterrupter:AnchorSettings()
 	local profile = self.db.profile;
+	local sharedHidden = SEM.StyleHidden and SEM:StyleHidden("SexyInterrupter") or nil;
+	local styleRows = SEM.StyleSpecs and SEM:StyleSpecs("SexyInterrupter") or {};
 
 	return {
-		-- Gruppe 1: alles, was die Vorschau verändert (mit Trennlinien); Gruppe 2: Verhalten
+		-- Darstellung nach dem Schema aller Sexy-Addons (Inhalt, Größe und Abstände, Schrift, Farben und Balken), danach Verhalten
 		Header(L["Look"], "look"),
+		styleRows[1] or { type = "none" }, styleRows[2] or { type = "none" },
+		{ type = "divider", name = L["Content"] },
+		Check(L["Hide header"],
+			function() return profile.ui.window.hideHeader end,
+			function(value) profile.ui.window.hideHeader = value and true or false; end),
+		Check(L["Show ready counter"],
+			function() return profile.ui.window.showBadge ~= false end,
+			function(value) profile.ui.window.showBadge = value and true or false; end),
+		Check(L["Highlight own row"],
+			function() return profile.general.highlightOwn end,
+			function(value) profile.general.highlightOwn = value; end),
+		Check(L["Show role icon"],
+			function() return profile.ui.bars.showclassicon end,
+			function(value) profile.ui.bars.showclassicon = value; end),
+		Check(L["Show spell icon"],
+			function() return profile.ui.bars.showabilityicon ~= false end,
+			function(value) profile.ui.bars.showabilityicon = value and true or false; end),
+		Check(L["Show cooldown number"],
+			function() return profile.ui.bars.showcooldown ~= false end,
+			function(value) profile.ui.bars.showcooldown = value and true or false; end),
+		Slider(L["Max rows of interrupters"], 3, 30, 1,
+			function() return profile.general.maxrows end,
+			function(value) profile.general.maxrows = value; end),
+		{ type = "divider", name = L["Size and spacing"] },
 		Slider(L["Width"], 100, 400, 1,
 			function() return profile.ui.window.width end,
 			function(value) profile.ui.window.width = value; end),
@@ -1074,37 +1195,52 @@ function SexyInterrupter:AnchorSettings()
 			spec.format = function(v) return v .. " px"; end;
 			return spec;
 		end)(),
+		Check(L["Square bars"],
+			function() return profile.ui.window.square end,
+			function(value) profile.ui.window.square = value and true or false; end),
+		{ type = "divider", name = L["Fonts"] },
+		(function()
+			local spec = MediaSelect(L["Font art"], "font",
+				function() return profile.ui.font end,
+				function(value) profile.ui.font = value; end);
+			spec.hidden = sharedHidden;
+			return spec;
+		end)(),
+		Slider(L["Font size"], 4, 30, 1,
+			function() return profile.ui.fontsize end,
+			function(value) profile.ui.fontsize = value; end),
+		Check(L["Text outline"],
+			function() return profile.ui.outline ~= false end,
+			function(value) profile.ui.outline = value and true or false; end),
+		Color(L["Font color"], false,
+			function()
+				local c = profile.ui.fontcolor;
+				return c.r, c.g, c.b, 1;
+			end,
+			function(r, g, b)
+				local c = profile.ui.fontcolor;
+				c.r, c.g, c.b = r, g, b;
+			end),
+		Check(L["Text color by class"],
+			function() return profile.ui.useclasscolor end,
+			function(value) profile.ui.useclasscolor = value; end),
+
+		{ type = "divider", name = L["Colors and bars"] },
 		(function()
 			local spec = Slider(L["Window opacity"], 30, 100, 2,
 				function() return math.floor((profile.ui.window.opacity or 0.96) * 100 + 0.5); end,
 				function(value) profile.ui.window.opacity = value / 100; end);
 			spec.format = function(v) return v .. " %"; end;
+			spec.hidden = sharedHidden;
 			return spec;
 		end)(),
-		Check(L["Hide header"],
-			function() return profile.ui.window.hideHeader end,
-			function(value) profile.ui.window.hideHeader = value and true or false; end),
-		Check(L["Show ready counter"],
-			function() return profile.ui.window.showBadge ~= false end,
-			function(value) profile.ui.window.showBadge = value and true or false; end),
-		Check(L["Highlight own row"],
-			function() return profile.general.highlightOwn end,
-			function(value) profile.general.highlightOwn = value; end),
-		Check(L["Square bars"],
-			function() return profile.ui.window.square end,
-			function(value) profile.ui.window.square = value and true or false; end),
-		Check(L["Show role icon"],
-			function() return profile.ui.bars.showclassicon end,
-			function(value) profile.ui.bars.showclassicon = value; end),
-		Check(L["Show spell icon"],
-			function() return profile.ui.bars.showabilityicon ~= false end,
-			function(value) profile.ui.bars.showabilityicon = value and true or false; end),
-		Check(L["Show cooldown number"],
-			function() return profile.ui.bars.showcooldown ~= false end,
-			function(value) profile.ui.bars.showcooldown = value and true or false; end),
-		MediaSelect(L["Statusbar"], "statusbar",
-			function() return profile.ui.bars.texture end,
-			function(value) profile.ui.bars.texture = value; end),
+		(function()
+			local spec = MediaSelect(L["Statusbar"], "statusbar",
+				function() return profile.ui.bars.texture end,
+				function(value) profile.ui.bars.texture = value; end);
+			spec.hidden = sharedHidden;
+			return spec;
+		end)(),
 		(function()
 			local spec = Check(L["Bar color by class"],
 				function() return profile.ui.bars.useclasscolor end,
@@ -1125,40 +1261,14 @@ function SexyInterrupter:AnchorSettings()
 			spec.hidden = function() return profile.ui.bars.useclasscolor; end;
 			return spec;
 		end)(),
-		{ type = "divider", name = L["Interrupts"] },
-		Slider(L["Max rows of interrupters"], 3, 30, 1,
-			function() return profile.general.maxrows end,
-			function(value) profile.general.maxrows = value; end),
+
+		Header(L["Behavior"], "behavior", true),
 		Check(L["Ignore healers"],
 			function() return profile.general.ignoreHealer end,
 			function(value) profile.general.ignoreHealer = value; end),
 		Check(L["Fixed rotation order"],
 			function() return profile.general.fixedRotation end,
 			function(value) profile.general.fixedRotation = value; end),
-		{ type = "divider", name = L["Text"] },
-		MediaSelect(L["Font art"], "font",
-			function() return profile.ui.font end,
-			function(value) profile.ui.font = value; end),
-		Slider(L["Font size"], 4, 30, 1,
-			function() return profile.ui.fontsize end,
-			function(value) profile.ui.fontsize = value; end),
-		Check(L["Text outline"],
-			function() return profile.ui.outline ~= false end,
-			function(value) profile.ui.outline = value and true or false; end),
-		Color(L["Font color"], false,
-			function()
-				local c = profile.ui.fontcolor;
-				return c.r, c.g, c.b, 1;
-			end,
-			function(r, g, b)
-				local c = profile.ui.fontcolor;
-				c.r, c.g, c.b = r, g, b;
-			end),
-		Check(L["Text color by class"],
-			function() return profile.ui.useclasscolor end,
-			function(value) profile.ui.useclasscolor = value; end),
-
-		Header(L["Behavior"], "behavior", true),
 		Check(L["Show in combat only"],
 			function() return profile.general.modeincombat end,
 			function(value) profile.general.modeincombat = value; end),
@@ -1255,21 +1365,9 @@ function SexyInterrupter:MessageSettings()
 	end
 
 	local list = {
-		-- Gruppe 1: was die Vorschau verändert; Gruppe 2: Benachrichtigung (Verhalten)
+		-- Darstellung nach dem Schema aller Sexy-Addons (Inhalt, Größe, Schrift, Farben), danach die Meldung: wann sie kommt und wie
 		Header(L["Look"], "look"),
-		(function()
-			local spec = Slider(L["Card width"], 300, 700, 10,
-				function() return profile.notification.cardWidth end,
-				function(value) profile.notification.cardWidth = value; SexyInterrupter:ApplyAlertHeader(); end);
-			spec.format = function(v) return v .. " px"; end;
-			return spec;
-		end)(),
-		Slider(L["Icon size"], 24, 80, 2,
-			function() return profile.notification.iconSize end,
-			function(value) profile.notification.iconSize = value; SexyInterrupter:ApplyAlertHeader(); end),
-		Slider(L["Name size"], 14, 40, 1,
-			function() return profile.notification.nameSize end,
-			function(value) profile.notification.nameSize = value; SexyInterrupter:ApplyAlertHeader(); end),
+		{ type = "divider", name = L["Content"] },
 		Check(L["Hide header"],
 			function() return profile.notification.hideHeader end,
 			function(value) profile.notification.hideHeader = value and true or false; SexyInterrupter:ApplyAlertHeader(); end),
@@ -1285,6 +1383,25 @@ function SexyInterrupter:MessageSettings()
 		Check(L["Show cast bar"],
 			function() return profile.notification.showBar ~= false end,
 			function(value) profile.notification.showBar = value and true or false; SexyInterrupter:UpdateFrames(); end),
+		{ type = "divider", name = L["Size and spacing"] },
+		(function()
+			local spec = Slider(L["Card width"], 300, 700, 10,
+				function() return profile.notification.cardWidth end,
+				function(value) profile.notification.cardWidth = value; SexyInterrupter:ApplyAlertHeader(); end);
+			spec.format = function(v) return v .. " px"; end;
+			return spec;
+		end)(),
+		Slider(L["Icon size"], 24, 80, 2,
+			function() return profile.notification.iconSize end,
+			function(value) profile.notification.iconSize = value; SexyInterrupter:ApplyAlertHeader(); end),
+		{ type = "divider", name = L["Fonts"] },
+		Slider(L["Name size"], 14, 40, 1,
+			function() return profile.notification.nameSize end,
+			function(value) profile.notification.nameSize = value; SexyInterrupter:ApplyAlertHeader(); end),
+		{ type = "divider", name = L["Colors and bars"] },
+		Check(L["Color the cast bar by your interrupt"],
+			function() return profile.notification.kickColor ~= false end,
+			function(value) profile.notification.kickColor = value and true or false; end),
 		Check(L["Glow"],
 			function() return profile.notification.glow ~= false end,
 			function(value) profile.notification.glow = value and true or false; SexyInterrupter:ApplyAlertHeader(); end),
@@ -1299,41 +1416,23 @@ function SexyInterrupter:MessageSettings()
 				SexyInterrupter:ApplyAlertHeader();
 			end),
 		Header(L["Notification"], "notification"),
-		Check(L["Show message"],
-			function() return profile.notification.message end,
-			function(value) profile.notification.message = value; end),
-		Check(L["Play sound"],
-			function() return profile.notification.sound end,
-			function(value) profile.notification.sound = value; end),
+		{ type = "divider", name = L["When to report"] },
 		Check(L["Only report healing spells"],
 			function() return profile.notification.healOnly end,
 			function(value) profile.notification.healOnly = value; end),
-		Check(L["Sound and speech even if the spell kind is unknown"],
-			function() return profile.notification.soundUnknown end,
-			function(value) profile.notification.soundUnknown = value; end),
 		Check(L["Also report casts of other nearby enemies"],
 			function() return profile.notification.plateCasts end,
 			function(value) profile.notification.plateCasts = value; end),
-		Slider(L["Pause between hints when solo (seconds)"], 0, 30, 1,
-			function() return profile.notification.soloGap or 8 end,
-			function(value) profile.notification.soloGap = value; end),
 		Slider(L["Ignore casts shorter than (seconds)"], 0, 3, 0.1,
 			function() return profile.notification.minCast or 0 end,
 			function(value) profile.notification.minCast = value; end),
-		-- soundFile kann einen LibSharedMedia-NAMEN (Auswahl) oder einen Dateipfad (Standard) enthalten
-		MediaSelect(L["Sound file"], "sound",
-			function()
-				local current = profile.notification.soundFile;
-
-				for name, path in pairs(LSM:HashTable("sound")) do
-					if name == current or path == current then
-						return name;
-					end
-				end
-
-				return current;
-			end,
-			function(value) profile.notification.soundFile = value; end),
+		Slider(L["Pause between hints when solo (seconds)"], 0, 30, 1,
+			function() return profile.notification.soloGap or 8 end,
+			function(value) profile.notification.soloGap = value; end),
+		{ type = "divider", name = L["How to report"] },
+		Check(L["Show message"],
+			function() return profile.notification.message end,
+			function(value) profile.notification.message = value; end),
 		Check(L["Flash display"],
 			function() return profile.notification.flash end,
 			function(value)
@@ -1362,6 +1461,16 @@ function SexyInterrupter:MessageSettings()
 				C_Timer.After(1.5, function() flasher:Hide(); end);
 			end
 		end },
+		Check(L["Play sound"],
+			function() return profile.notification.sound end,
+			function(value) profile.notification.sound = value; end),
+		-- soundFile: "kit:NAME" oder "lsm:NAME" (Auswahl), aus älteren Versionen auch ein LibSharedMedia-Name oder Dateipfad
+		MediaSelect(L["Sound file"], "sound",
+			function() return SEM:SoundKey(profile.notification.soundFile); end,
+			function(value) profile.notification.soundFile = value; end),
+		Check(L["Sound and speech even if the spell kind is unknown"],
+			function() return profile.notification.soundUnknown end,
+			function(value) profile.notification.soundUnknown = value; end),
 		Check(L["Show chat message"],
 			function() return profile.notification.interruptmessage end,
 			function(value) profile.notification.interruptmessage = value; end),
@@ -1576,7 +1685,7 @@ function SexyInterrupter:UpdateFrames()
 			for _, subchild in ipairs({ child:GetChildren() }) do
 				if subchild:GetName() and string.find(subchild:GetName(), "SexyInterrupterStatusBar") then
 					subchild:SetSize(self.db.profile.ui.window.width - 12, self.db.profile.ui.bars.barheight)
-					subchild:SetStatusBarTexture(LSM:Fetch("statusbar", self.db.profile.ui.bars.texture));
+					subchild:SetStatusBarTexture(SexyInterrupter:BarTexture());
 					subchild:SetStatusBarColor(self.db.profile.ui.bars.barcolor.r, self.db.profile.ui.bars.barcolor.g, self.db.profile.ui.bars.barcolor.b, self.db.profile.ui.bars.barcolor.a);
 
 					if not self.db.profile.ui.bars.showclassicon then
@@ -1585,15 +1694,15 @@ function SexyInterrupter:UpdateFrames()
 						subchild.classicon:Show();
 					end
 
-					StyleOutlined(subchild.text, LSM:Fetch("font", self.db.profile.ui.font), self.db.profile.ui.fontsize);
-					StyleOutlined(subchild.cooldownText, LSM:Fetch("font", self.db.profile.ui.font), self.db.profile.ui.fontsize)
+					StyleOutlined(subchild.text, SexyInterrupter:RowFont());
+					StyleOutlined(subchild.cooldownText, SexyInterrupter:RowFont())
 					local iconSize = math.max(12, math.min(20, self.db.profile.ui.bars.barheight - 8));
 					subchild.classicon:SetSize(iconSize, iconSize);
 					subchild.abilityicon:SetSize(iconSize, iconSize);
 					subchild.offlineicon:SetSize(iconSize, iconSize);
 					subchild.cooldownText:SetAlpha(self.db.profile.ui.bars.showcooldown == false and 0 or 1);
 						-- Karte unter der Zeile mit der Deckkraft des Fensters
-						local opacity = self.db.profile.ui.window.opacity or CARD[4];
+						local opacity = SexyInterrupter:WindowOpacity() or CARD[4];
 						subchild.cardBg:SetColorTexture(CARD[1], CARD[2], CARD[3], opacity);
 						if child.cardTex then child.cardTex:SetColorTexture(CARD[1], CARD[2], CARD[3], opacity); end
 					if subchild.sxCorners then subchild.sxCorners:SetShown(not self.db.profile.ui.window.square); end
@@ -1644,14 +1753,14 @@ function SexyInterrupter:UpdateUI(rows)
 
 			local t = f:CreateTexture()
 			t:SetAllPoints(f)
-			t:SetColorTexture(CARD[1], CARD[2], CARD[3], self.db.profile.ui.window.opacity or CARD[4])
+			t:SetColorTexture(CARD[1], CARD[2], CARD[3], SexyInterrupter:WindowOpacity() or CARD[4])
 			f.cardTex = t
 
 			f = CreateFrame("StatusBar", "SexyInterrupterStatusBar" .. cx, _G["SexyInterrupterRow" .. cx])
 			f:SetSize(self.db.profile.ui.window.width - 12, self.db.profile.ui.bars.barheight)
 			f:SetPoint("LEFT", "SexyInterrupterRow" .. cx, "LEFT")
 			f:SetOrientation("HORIZONTAL")
-			f:SetStatusBarTexture(LSM:Fetch("statusbar", self.db.profile.ui.bars.texture));
+			f:SetStatusBarTexture(SexyInterrupter:BarTexture());
 			f:SetStatusBarColor(self.db.profile.ui.bars.barcolor.r, self.db.profile.ui.bars.barcolor.g, self.db.profile.ui.bars.barcolor.b, self.db.profile.ui.bars.barcolor.a)
 			f:SetFrameLevel(3)
 			f:SetMinMaxValues(0, 100)
@@ -1662,7 +1771,7 @@ function SexyInterrupter:UpdateUI(rows)
 			-- nicht durchscheint, plus Trennlinie
 			f.cardBg = f:CreateTexture(nil, "BACKGROUND")
 			f.cardBg:SetAllPoints(f)
-			f.cardBg:SetColorTexture(CARD[1], CARD[2], CARD[3], self.db.profile.ui.window.opacity or CARD[4])
+			f.cardBg:SetColorTexture(CARD[1], CARD[2], CARD[3], SexyInterrupter:WindowOpacity() or CARD[4])
 			-- 1-px-Rahmen um die Leiste (Farbe: Randfarbe des Fensters, gedimmt), siehe
 			-- UpdateInterrupterStatus()
 			f.edges = {};
@@ -1741,14 +1850,14 @@ function SexyInterrupter:UpdateUI(rows)
 			f.text:SetPoint("LEFT", "SexyInterrupterStatusBar" .. cx, "LEFT", self.db.profile.ui.bars.showclassicon and 31 or 8, 0)
 			f.text:SetHeight(20)
 			f.text:SetJustifyH("LEFT")
-			StyleOutlined(f.text, LSM:Fetch("font", self.db.profile.ui.font), self.db.profile.ui.fontsize)
+			StyleOutlined(f.text, SexyInterrupter:RowFont())
 			f.text:SetText('Dummy')
 
 			f.cooldownText = f:CreateFontString("SexyInterrupterStatusBarCooldownText" .. cx, nil, "GameFontNormal")
 			f.cooldownText:SetSize(12*3, 12)
 			f.cooldownText:SetJustifyH("RIGHT")
 			f.cooldownText:SetPoint("RIGHT", f.abilityicon, "LEFT", -3, 0)
-			StyleOutlined(f.cooldownText, LSM:Fetch("font", self.db.profile.ui.font), self.db.profile.ui.fontsize)
+			StyleOutlined(f.cooldownText, SexyInterrupter:RowFont())
 			f.cooldownText:SetTextColor(self.db.profile.ui.fontcolor.r, self.db.profile.ui.fontcolor.g, self.db.profile.ui.fontcolor.b, self.db.profile.ui.fontcolor.a)
 
 			-- Status-Etikett (nächster / bereit / tot / offline) an der Stelle der
@@ -2080,10 +2189,15 @@ function SexyInterrupter:UpdateInterrupterStatus(rows, editing)
 			for _, edge in ipairs(row.edges) do
 				edge:SetColorTexture(WINDOW_EDGE[1] * 0.65, WINDOW_EDGE[2] * 0.65, WINDOW_EDGE[3] * 0.65, 1);
 			end
-			row.abilityborder:SetColorTexture(WINDOW_EDGE[1], WINDOW_EDGE[2], WINDOW_EDGE[3], 1);
+			-- Icon-Rahmen: Farbe und Stärke (0 = keiner) aus ICON_EDGE
+			local iconEdge = ICON_EDGE[5] or 2;
+			row.abilityborder:ClearAllPoints();
+			row.abilityborder:SetPoint("TOPLEFT", row.abilityicon, "TOPLEFT", -iconEdge, iconEdge);
+			row.abilityborder:SetPoint("BOTTOMRIGHT", row.abilityicon, "BOTTOMRIGHT", iconEdge, -iconEdge);
+			row.abilityborder:SetColorTexture(ICON_EDGE[1], ICON_EDGE[2], ICON_EDGE[3], iconEdge > 0 and ICON_EDGE[4] or 0);
 
 			-- Status-Etikett: offline oder tot; läuft der Cooldown, steht stattdessen die Zahl.
-			local pillSize = math.max(8, self.db.profile.ui.fontsize - 2);
+			local pillSize = math.max(8, select(2, SexyInterrupter:RowFont()) - 2);
 			local cooling = dataRow.cooldown > 0 and dataRow.readyTime - GetTime() > 0;
 
 			if interrupter.offline then

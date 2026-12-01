@@ -61,5 +61,5 @@ The `interrupt` comm message (communication.lua's `SendInterrupt`/`ReceiveInterr
 - **AceDB is the single source of truth**; getters/setters read and write it directly, no resync needed.
 - Move a frame in code only via `SEM:SetPosition(frame, x, y)` and not while `SEM:IsMoving(frame)` (the growth compensation in `UpdateUI` follows this).
 - The card and the marks window pass `visibility = false` because they control their own alpha.
-- `notification.soundFile` may hold an LSM sound *name* or a raw path — always resolve through `SexyInterrupter:ResolveSoundPath`.
+- `notification.soundFile` may hold `kit:NAME`, `lsm:NAME`, an older LSM sound *name* or a raw path — the sound choice and playback come from SexyEditMode (`SEM:SoundOptions`, `SEM:SoundKey`, `SEM:PlaySound`), which understands all forms; play it via `SexyInterrupter:PlayAlertSound`. The own sound `sounds/InterruptNow.ogg` is registered in LSM in [utils.lua](utils.lua); never register paths outside `Interface\` in LSM (newer LSM versions raise an error), the game-file default is listed by SexyEditMode as `file:`.
 - The (always empty) right-click menu was removed; `LibUIDropDownMenu` and `EditModeExpanded` are no longer used — ignore the older bullets above that mention them.

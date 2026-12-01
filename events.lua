@@ -513,6 +513,13 @@ end
 -- group content. Mirrors the SPELL_CAST_SUCCESS branch of the old handler.
 function SexyInterrupter:UNIT_SPELLCAST_SUCCEEDED(...)
 	local event, unitTarget, castGUID, spellID = ...;
+	-- /si debug: warum ein Kick eines Gruppenmitglieds nicht gezählt wird (nur für Gruppen-Units, siehe Zeile darunter)
+	local groupUnit = unitTarget and (unitTarget == "player" or PetOwnerUnit(unitTarget) or unitTarget:match("^party%d+$") or unitTarget:match("^raid%d+$"));
+	local function Why(text)
+		if self.debug and groupUnit then
+			DEFAULT_CHAT_FRAME:AddMessage("SI debug:   -> " .. text, 1, 0.6, 0.4);
+		end
+	end
 
 	-- /si debug: Casts von Gruppen-Units im Chat ausgeben, um fehlende/andere
 	-- Spell-IDs zu finden.
@@ -537,6 +544,15 @@ function SexyInterrupter:UNIT_SPELLCAST_SUCCEEDED(...)
 	end
 
 	if issecretvalue and issecretvalue(spellID) then
+		-- Mitspieler: über die Zeit einer gleichzeitigen Unterbrechung zuordnen (NoteSecretCast)
+		local owner = PetOwnerUnit(unitTarget) or unitTarget;
+
+		if (owner:match("^party%d+$") or owner:match("^raid%d+$")) and not UnitIsUnit(owner, "player") then
+			Why("Zauber-ID geheim (im Kampf): Zuordnung über eine gleichzeitige Unterbrechung");
+			self:NoteSecretCast(owner);
+		else
+			Why("Zauber-ID geheim (im Kampf): nicht auswertbar");
+		end
 		return;
 	end
 
@@ -549,6 +565,10 @@ function SexyInterrupter:UNIT_SPELLCAST_SUCCEEDED(...)
 	end
 
 	local isKick = not sharedAs;
+
+	if isKick and (unitTarget == "player" or unitTarget == "pet") then
+		self.ownKickAt = GetTime();
+	end
 
 	if sharedAs then
 		spellID = sharedAs;
@@ -593,14 +613,18 @@ function SexyInterrupter:UNIT_SPELLCAST_SUCCEEDED(...)
 	end
 
 	if not interrupter then
+		Why(string.format("Kick, aber %s steht nicht in der Interrupter-Liste", tostring(name)));
 		return;
 	end
 
 	local cooldownLeft = GetBaseCooldownSeconds(spellID) or self.fallbackCooldowns[spellID];
 
 	if not cooldownLeft then
+		Why(string.format("Kick von %s, aber keine Abklingzeit für Zauber %s bekannt (GetSpellBaseCooldown leer, kein Ersatzwert)", tostring(name), tostring(spellID)));
 		return;
 	end
+
+	Why(string.format("gezählt: %s, Zauber %s, Abklingzeit %s s", tostring(name), tostring(spellID), tostring(cooldownLeft)));
 
 	-- Shadowpriest talent
 	if spellID == 15487 and interrupter.talents ~= nil and strfind(interrupter.talents, '263716') then
@@ -625,13 +649,62 @@ function SexyInterrupter:UNIT_SPELLCAST_SUCCEEDED(...)
 	end
 end
 
--- Ein Zauber wurde unterbrochen: Wer ihn unterbrochen hat (interruptedBy, eine GUID), liefern neuere Clients mit. So
--- werden Kicks auch von Spielern ohne Addon erkannt, solange wir den Zauber des Gegners sehen. Welcher Zauber
--- benutzt wurde, steht nicht dabei: es zaehlt ein schon gesehener Kick des Spielers, der bereit war, sonst der
--- typische Kick seiner Klasse (SI.defaultInterrupt). /si debug schreibt jedes Ereignis mit, um zu sehen, ob der
--- Client die Angabe mitschickt.
+-- Ein Zauber wurde unterbrochen: Wer ihn unterbrochen hat (interruptedBy, eine GUID), liefern neuere Clients mit, bei gewirkten
+-- Zaubern in UNIT_SPELLCAST_INTERRUPTED, bei kanalisierten in UNIT_SPELLCAST_CHANNEL_STOP (wie NaowhForevers Fokus-Zauberbalken).
+-- So werden Kicks auch von Spielern ohne Addon erkannt, solange wir den Zauber des Gegners sehen. Welcher Zauber benutzt wurde,
+-- steht nicht dabei: es zaehlt ein schon gesehener Kick des Spielers, der bereit war, sonst der typische Kick seiner Klasse
+-- (SI.defaultInterrupt). /si debug schreibt jedes Ereignis mit. Gemessen auf Forever: im Kampf ist interruptedBy geheim (dann
+-- laesst sich niemand zuordnen), ausserhalb des Kampfes lesbar.
 function SexyInterrupter:UNIT_SPELLCAST_INTERRUPTED(...)
 	local event, unitTarget, castGUID, spellID, interruptedBy = ...;
+
+	self:NoteInterruptedBy(event, unitTarget, interruptedBy);
+end
+
+function SexyInterrupter:UNIT_SPELLCAST_CHANNEL_STOP(...)
+	local event, unitTarget, castGUID, spellID, interruptedBy = ...;
+
+	self:UNIT_SPELLCAST_STOP(...);
+
+	-- ohne Unterbrecher (nil oder "") endete der Kanal von selbst
+	if (issecretvalue and issecretvalue(interruptedBy)) or (interruptedBy and interruptedBy ~= "") then
+		self:NoteInterruptedBy(event, unitTarget, interruptedBy);
+	end
+end
+
+-- Name des Spielers hinter einer GUID: ueber seine Einheit (bei Begleitern wie dem Teufelsjaeger die des Besitzers), sonst ueber
+-- GetPlayerInfoByGUID / UnitNameFromGUID. Gibt Name und Einheit zurueck (die Einheit nur, wenn sie bekannt ist).
+local function NameFromGUID(guid)
+	if UnitTokenFromGUID then
+		local ok, unit = pcall(UnitTokenFromGUID, guid);
+
+		if ok and type(unit) == "string" and not (issecretvalue and issecretvalue(unit)) then
+			unit = PetOwnerUnit(unit) or unit;
+
+			local name = UnitName(unit);
+
+			if name and not (issecretvalue and issecretvalue(name)) then
+				return name, unit;
+			end
+		end
+	end
+
+	local ok, _, _, _, _, _, name = pcall(GetPlayerInfoByGUID, guid);
+
+	if ok and name and not (issecretvalue and issecretvalue(name)) then
+		return name;
+	end
+
+	if UnitNameFromGUID then
+		local ok2, name2 = pcall(UnitNameFromGUID, guid);
+
+		if ok2 and name2 and not (issecretvalue and issecretvalue(name2)) then
+			return name2;
+		end
+	end
+end
+
+function SexyInterrupter:NoteInterruptedBy(event, unitTarget, interruptedBy)
 	local secret = issecretvalue and issecretvalue(interruptedBy);
 
 	if self.debug then
@@ -639,36 +712,61 @@ function SexyInterrupter:UNIT_SPELLCAST_INTERRUPTED(...)
 
 		if secret then
 			who = "SECRET";
-		elseif interruptedBy then
-			local _, _, _, _, _, pname = GetPlayerInfoByGUID(interruptedBy);
-			who = tostring(pname or interruptedBy);
+		elseif interruptedBy and interruptedBy ~= "" then
+			who = tostring(NameFromGUID(interruptedBy) or interruptedBy);
 		else
 			who = "nil";
 		end
 
-		DEFAULT_CHAT_FRAME:AddMessage(string.format("SI debug: INTERRUPTED unit=%s interruptedBy=%s",
-			tostring(unitTarget), who), 0.6, 0.8, 1);
+		DEFAULT_CHAT_FRAME:AddMessage(string.format("SI debug: %s unit=%s interruptedBy=%s",
+			tostring(event), tostring(unitTarget), who), 0.6, 0.8, 1);
 	end
 
-	if not interruptedBy or secret or SI_Globals.numInterrupters == 0 then
+	if secret and SI_Globals.numInterrupters > 0 then
+		self:NoteSecretKick();
 		return;
 	end
 
-	local ok, _, _, _, _, _, name = pcall(GetPlayerInfoByGUID, interruptedBy);
-
-	-- eigene Kicks erkennt UNIT_SPELLCAST_SUCCEEDED; Pets und NPCs liefern keinen Spielernamen
-	if not ok or not name or name == UnitName("player") then
+	if secret or not interruptedBy or interruptedBy == "" or SI_Globals.numInterrupters == 0 then
 		return;
+	end
+
+	-- Der Kick kommt fuer jede Einheit, unter der wir den Gegner sehen (Ziel, Fokus, Namensschild): nur einmal zaehlen
+	local now = GetTime();
+
+	if self.lastKickBy == interruptedBy and now - (self.lastKickAt or 0) < 0.5 then
+		return;
+	end
+
+	self.lastKickBy, self.lastKickAt = interruptedBy, now;
+
+	local name, unit = NameFromGUID(interruptedBy);
+
+	-- eigene Kicks erkennt UNIT_SPELLCAST_SUCCEEDED; NPCs liefern keinen Spielernamen
+	if not name or name == UnitName("player") or (unit and UnitIsUnit(unit, "player")) then
+		return;
+	end
+
+	self:AttributeKick(name, now);
+end
+
+-- Einem Mitspieler einen Kick zuschreiben, dessen Zauber wir nicht kennen (Unterbrecher aus UNIT_SPELLCAST_INTERRUPTED oder
+-- zeitgleicher geheimer Zauber, siehe NoteSecretCast): ein bekannter Kick, der bereit war, sonst der typische Kick seiner Klasse.
+function SexyInterrupter:AttributeKick(name, now)
+	local function Why(text)
+		if self.debug then DEFAULT_CHAT_FRAME:AddMessage("SI debug:   -> " .. text, 1, 0.6, 0.4); end
 	end
 
 	local interrupter = SexyInterrupter:GetInterrupter(name);
 
 	if not interrupter or not interrupter.active or not interrupter.canInterrupt then
+		Why(string.format("Kick von %s nicht gezählt: %s", tostring(name),
+			not interrupter and "nicht in der Interrupter-Liste" or (not interrupter.active and "nicht aktiv in der Gruppe" or "kann laut Klasse/Rolle nicht unterbrechen")));
 		return;
 	end
 
 	-- Welcher Zauber? Ein bekannter, der bereit war (oder gerade erst benutzt wurde), sonst der typische der Klasse.
-	local now, spellId = GetTime(), nil;
+	local spellId = nil;
 
 	if interrupter.abilities and next(interrupter.abilities) then
 		for id, ability in pairs(interrupter.abilities) do
@@ -680,6 +778,7 @@ function SexyInterrupter:UNIT_SPELLCAST_INTERRUPTED(...)
 
 		-- alle bekannten Kicks liefen noch: dieser Kick war ein anderer, unbekannter Zauber - nicht zuordnen
 		if not spellId then
+			Why(string.format("Kick von %s nicht gezählt: alle bekannten Kicks laufen noch", tostring(name)));
 			return;
 		end
 	else
@@ -687,15 +786,18 @@ function SexyInterrupter:UNIT_SPELLCAST_INTERRUPTED(...)
 	end
 
 	if not spellId then
+		Why(string.format("Kick von %s nicht gezählt: kein typischer Kick für seine Klasse bekannt", tostring(name)));
 		return;
 	end
 
 	local cooldown = GetBaseCooldownSeconds(spellId) or self.fallbackCooldowns[spellId];
 
 	if not cooldown then
+		Why(string.format("Kick von %s nicht gezählt: keine Abklingzeit für Zauber %s bekannt", tostring(name), tostring(spellId)));
 		return;
 	end
 
+	Why(string.format("Kick zugeordnet: %s, Zauber %s, Abklingzeit %s s", tostring(name), tostring(spellId), tostring(cooldown)));
 	interrupter.abilities = interrupter.abilities or {};
 	interrupter.abilities[spellId] = {
 		cooldown = cooldown,
@@ -705,10 +807,86 @@ function SexyInterrupter:UNIT_SPELLCAST_INTERRUPTED(...)
 	SexyInterrupter:UpdateInterrupterStatus();
 end
 
+-- Im Kampf hält Forever beides geheim: die Zauber-ID der Mitspieler (UNIT_SPELLCAST_SUCCEEDED) und den Unterbrecher
+-- (UNIT_SPELLCAST_INTERRUPTED). Zuordnen lässt sich ein Kick dann nur über die Zeit: Wirkt genau ein Mitspieler einen (geheimen)
+-- Zauber und im selben Augenblick wird ein Gegnerzauber von jemandem unterbrochen (Unterbrecher geheim, aber vorhanden; bei
+-- Furcht oder Betäubung ist er nil), war er es. Eigene Kicks sind lesbar und schließen den Augenblick aus; ziehen zwei Mitspieler
+-- gleichzeitig, bleibt der Kick offen. So zählen Kicks auch von Spielern ohne SexyInterrupter.
+local PAIR_WINDOW = 0.4
+local secretCasts, secretKicks = {}, {}
+
+local function Prune(list, now)
+	for i = #list, 1, -1 do
+		if now - list[i].at > PAIR_WINDOW then table.remove(list, i); end
+	end
+end
+
+function SexyInterrupter:MatchSecretKicks()
+	local now = GetTime();
+	Prune(secretCasts, now);
+	Prune(secretKicks, now);
+
+	for k = #secretKicks, 1, -1 do
+		local kick = secretKicks[k];
+		local mine = self.ownKickAt and math.abs(self.ownKickAt - kick.at) <= PAIR_WINDOW;
+		local names, count = {}, 0;
+
+		for _, cast in ipairs(secretCasts) do
+			if math.abs(cast.at - kick.at) <= PAIR_WINDOW and not names[cast.name] then
+				names[cast.name] = true;
+				count = count + 1;
+			end
+		end
+
+		if mine then
+			table.remove(secretKicks, k);   -- dein eigener Kick
+		elseif count == 1 then
+			table.remove(secretKicks, k);
+			local name = next(names);
+
+			for i = #secretCasts, 1, -1 do
+				if secretCasts[i].name == name then table.remove(secretCasts, i); end
+			end
+
+			self:AttributeKick(name, now);
+		elseif count > 1 and self.debug then
+			table.remove(secretKicks, k);
+			DEFAULT_CHAT_FRAME:AddMessage("SI debug:   -> Unterbrechung nicht zuordenbar: mehrere Mitspieler zauberten gleichzeitig", 1, 0.6, 0.4);
+		end
+	end
+end
+
+-- geheimer Zauber eines Mitspielers (UNIT_SPELLCAST_SUCCEEDED, Gruppen-Unit, nicht du)
+function SexyInterrupter:NoteSecretCast(unit)
+	local name = UnitName(unit);
+
+	if not name or (issecretvalue and issecretvalue(name)) then
+		return;
+	end
+
+	secretCasts[#secretCasts + 1] = { name = name, at = GetTime() };
+	self:MatchSecretKicks();
+end
+
+-- Unterbrechung mit geheimem Unterbrecher: kommt für jede Einheit, unter der wir den Gegner sehen, darum nur einmal je Augenblick
+function SexyInterrupter:NoteSecretKick()
+	local now = GetTime();
+
+	if self.lastSecretKickAt and now - self.lastSecretKickAt < 0.25 then
+		return;
+	end
+
+	self.lastSecretKickAt = now;
+	secretKicks[#secretKicks + 1] = { at = now };
+	self:MatchSecretKicks();
+end
+
 -- Neuer Zauber gelernt (z. B. Level-Up): der Gruppe melden, sobald sich ändert,
 -- ob wir einen Interrupt kennen - sonst zeigen andere uns weiter als
 -- "kann nicht kicken" (oder umgekehrt).
 function SexyInterrupter:SPELLS_CHANGED()
+	self.ownKick = nil;   -- eigenen Kick neu suchen (KickReady)
+
 	local knows = SexyInterrupter:PlayerKnowsAnyInterruptSpell();
 
 	if self.lastKnowsInterrupt == knows then

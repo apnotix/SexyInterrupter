@@ -30,7 +30,7 @@ Keine Tabellen, kein Chat-Spam, kein „Ich dachte, du machst das!“ – nur ei
 
 ### 📣 „Jetzt unterbrechen!“-Hinweis
 - Meldungskarte mit rotem Rand: **Name deines Ziels** groß, dazu Zaubersymbol, Zaubername und Restzeit, sobald es zaubert und du an der Reihe bist
-- Optionaler **Soundalarm** 🔔 (beliebiger Sound aus deiner SharedMedia-Bibliothek, mit Vorschau)
+- Optionaler **Soundalarm** 🔔 (Spielsound oder beliebiger Sound aus LibSharedMedia, gemeinsame Auswahl mit den anderen Sexy-Addons, mit Vorschau)
 - Optionaler **Bildschirm-Flash** ⚡, damit du es nicht übersiehst
 - Die Meldung verschwindet automatisch, wenn der Zauber endet oder du das Ziel wechselst
 
@@ -52,7 +52,7 @@ Alles findest du im **Bearbeitungsmodus (Edit Mode)** von Blizzard: Fenster zieh
 | | |
 |---|---|
 | 📐 **Layout** | Fensterbreite, Balkenhöhe, maximale Zeilen, Wachstumsrichtung (oben / unten) |
-| 🔤 **Schrift** | Schriftart, Größe und Farbe (mit Live-Vorschau; neu: Marcellus und Inter, mitgeliefert) |
+| 🔤 **Schrift** | Schriftart, Größe und Farbe (mit Live-Vorschau; Fenstertitel in Morpheus, Text im mitgelieferten Inter) |
 | 🖼️ **Textur** | Statusbalkentextur (über SharedMedia) |
 | 🌈 **Farben** | Balken- und Schriftfarbe, optional **Klassenfarben** (Hintergrund und Rahmen sind fest) |
 | 🔔 **Benachrichtigung** | Meldung, Sound (mit Vorschau), Bildschirm-Flash |
@@ -77,6 +77,11 @@ Einstellungen werden pro Profil gespeichert und überstehen `/reload` sowie Wech
 
 ---
 
+## 🎨 Gemeinsamer Stil
+Mit dem Haken **„Gemeinsamen Stil nutzen (SexyEditMode)“** oben in der Darstellung kommen Schriften, Titelgröße, Balkentextur, Fensterrahmen, Icon-Rahmen der Fähigkeiten, Hintergrund und Deckkraft aus SexyEditMode (/sem › SexyEditMode › Gemeinsamer Stil). Die Schriftgröße des Inhalts bleibt die eigene. Die eigenen Optionen für den Rest sind dann ausgeblendet und gelten wieder, sobald der Haken aus ist.
+
+---
+
 ## 🚀 Los geht's
 
 1. SexyInterrupter installieren – am besten haben auch deine Gruppenmitglieder das Addon
@@ -90,7 +95,9 @@ Einstellungen werden pro Profil gespeichert und überstehen `/reload` sowie Wech
 |---|---|
 | `/si` | Einstellungen öffnen |
 | `/si lock` | Bearbeitungsmodus öffnen, um das Fenster zu verschieben und zu gestalten |
+| `/si comm` | Empfangene Nachrichten der Mitspieler im Chat zeigen (an/aus): Kicks mit Zauber, Abklingzeit und ob sie übernommen wurden, dazu Versionen und Spielerinfos |
 | `/si kick` | Eigene Unterbrechung manuell als benutzt markieren (Reserve, falls die automatische Erkennung eine verpasst) |
+| `/si important [ID]` | Zeigt, welche Zauber Blizzard auf diesem Client als „wichtig“ markiert (ohne ID: Suche über alle Zauber, außerhalb des Kampfes) |
 | `/si version` | Installierte Version anzeigen |
 
 ---

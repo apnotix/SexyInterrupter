@@ -422,9 +422,8 @@ function SexyInterrupter:LayoutMarkRow(row, position)
 	local rowHeight = RowHeight(profile);
 	local topHeight = HpHeight(profile);
 	local castHeight = CastBarHeight(profile);
-	local font = LSM:Fetch("font", ui.font);
-	local fontSize = ui.fontsize;
-	local texture = LSM:Fetch("statusbar", ui.bars.texture);
+	local font, fontSize = self:RowFont();
+	local texture = self:BarTexture();   -- gemeinsamer Stil oder eigene Wahl
 	local fontColor = ui.fontcolor;
 
 	-- Nur neu anordnen, wenn sich etwas geändert hat: ein Umlayout alle 0,15 s
@@ -677,6 +676,18 @@ local function CollectMarkedUnits(symbols)
 	return list, sawDead;
 end
 
+-- Farbe der Zauberleiste; unterbrechbare nach deinem Kick (bereit: castColor, klingt ab: castColorCooldown)
+local COOLDOWN_DEFAULT = { r = 0.62, g = 0.30, b = 0.26 };
+
+local function PaintCast(row, profile, interruptible)
+	row.cast:SetStatusBarColor(CastColor(profile, interruptible));
+
+	if interruptible and profile.kickColor ~= false then
+		SexyInterrupter:PaintKickReady(row.cast, profile.castColor or { r = 0.91, g = 0.72, b = 0.23 },
+			profile.castColorCooldown or COOLDOWN_DEFAULT);
+	end
+end
+
 -- Liefert interruptible (true/false) oder nil, wenn gerade nichts gecastet wird.
 local function UpdateCast(row, unit, profile)
 	local name, _, _, startMs, endMs, _, castId, notInterruptible = UnitCastingInfo(unit);
@@ -697,6 +708,23 @@ local function UpdateCast(row, unit, profile)
 	SetCastTextColor(row, interruptible);
 	SetCastShown(row, true, profile);
 
+	-- Balken und Restzeit aus dem Dauer-Objekt des Spiels: gilt auch im Kampf mit geheimen Zeiten
+	local dur = SexyInterrupter:StartCastTimer(row.cast, unit, channel);
+
+	if dur then
+		local shown = pcall(function() row.castTime:SetFormattedText("%.1f", dur:GetRemainingDuration()); end);
+
+		if not shown then
+			row.castTime:SetText("");
+		end
+
+		PaintCast(row, profile, interruptible);
+
+		return interruptible;
+	end
+
+	SexyInterrupter:ClearCastTimer(row.cast);
+
 	local ok = pcall(function()
 		local startTime, endTime = startMs / 1000, endMs / 1000;
 
@@ -712,7 +740,7 @@ local function UpdateCast(row, unit, profile)
 		row.castTime:SetText("");
 	end
 
-	row.cast:SetStatusBarColor(CastColor(profile, interruptible));
+	PaintCast(row, profile, interruptible);
 
 	return interruptible;
 end
@@ -760,6 +788,7 @@ local function FillPreviewRow(row, entry, profile)
 	local highlight = false;
 
 	if profile.showCast and entry.cast then
+		SexyInterrupter:ClearCastTimer(row.cast);
 		row.cast:SetMinMaxValues(0, 1);
 		row.cast:SetValue(entry.cast.progress);
 		row.castName:SetText(entry.cast.name);
@@ -1167,22 +1196,9 @@ function SexyInterrupter:CreateMarkFrame(helpers)
 		local H = helpers;
 		-- Gruppe 1 "Aussehen": alles, was die Vorschau verändert (die Symbole mit Trennlinie); Gruppe 2 "Verhalten"
 		local settings = {
+			-- Darstellung nach dem Schema aller Sexy-Addons (Inhalt, Größe und Abstände, Farben), danach Zauberbalken und Symbole
 			H.Header(L["Look"], "look"),
-			H.Slider(L["Width"], 150, 400, 1,
-				function() return P().width end,
-				function(value) P().width = value; end),
-			H.Slider(L["Max rows of marks"], 1, 8, 1,
-				function() return P().maxrows end,
-				function(value) P().maxrows = value; end),
-			H.Slider(L["Row height"], 12, 60, 1,
-				function() return P().rowHeight or 40 end,
-				function(value) P().rowHeight = value; end),
-			H.Slider(L["Row spacing"], 0, 10, 1,
-				function() return P().rowGap end,
-				function(value) P().rowGap = value; end),
-			H.Slider(L["Window opacity"], 30, 100, 2,
-				function() return math.floor((P().opacity or 0.96) * 100 + 0.5) end,
-				function(value) P().opacity = value / 100; end),
+			{ type = "divider", name = L["Content"] },
 			H.Check(L["Hide header"],
 				function() return P().hideHeader end,
 				function(value) P().hideHeader = value and true or false; end),
@@ -1198,6 +1214,23 @@ function SexyInterrupter:CreateMarkFrame(helpers)
 			H.Check(L["Show target frame"],
 				function() return P().showTarget ~= false end,
 				function(value) P().showTarget = value and true or false; end),
+			H.Slider(L["Max rows of marks"], 1, 8, 1,
+				function() return P().maxrows end,
+				function(value) P().maxrows = value; end),
+			{ type = "divider", name = L["Size and spacing"] },
+			H.Slider(L["Width"], 150, 400, 1,
+				function() return P().width end,
+				function(value) P().width = value; end),
+			H.Slider(L["Row height"], 12, 60, 1,
+				function() return P().rowHeight or 40 end,
+				function(value) P().rowHeight = value; end),
+			H.Slider(L["Row spacing"], 0, 10, 1,
+				function() return P().rowGap end,
+				function(value) P().rowGap = value; end),
+			{ type = "divider", name = L["Colors and bars"] },
+			H.Slider(L["Window opacity"], 30, 100, 2,
+				function() return math.floor((P().opacity or 0.96) * 100 + 0.5) end,
+				function(value) P().opacity = value / 100; end),
 			H.Color(L["Health color"], false,
 				function() local c = P().hpColor; return c.r, c.g, c.b, 1; end,
 				function(r, g, b) local c = P().hpColor; c.r, c.g, c.b = r, g, b; end),
@@ -1217,6 +1250,12 @@ function SexyInterrupter:CreateMarkFrame(helpers)
 			H.Color(L["Not interruptible color"], false,
 				function() local c = P().castColorLocked; return c.r, c.g, c.b, 1; end,
 				function(r, g, b) local c = P().castColorLocked; c.r, c.g, c.b = r, g, b; end),
+			H.Check(L["Color the cast bar by your interrupt"],
+				function() return P().kickColor ~= false end,
+				function(value) P().kickColor = value and true or false; end),
+			H.Color(L["Interrupt on cooldown color"], false,
+				function() local c = P().castColorCooldown or COOLDOWN_DEFAULT; return c.r, c.g, c.b, 1; end,
+				function(r, g, b) P().castColorCooldown = { r = r, g = g, b = b }; end),
 			H.Check(L["Highlight interruptible casts"],
 				function() return P().highlightInterruptible end,
 				function(value) P().highlightInterruptible = value; end),

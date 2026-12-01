@@ -286,6 +286,8 @@ local defaults = {
 			hpColor = { r = 0.70, g = 0.27, b = 0.23 },            -- Gesundheitsleiste
 			castColor = { r = 0.91, g = 0.72, b = 0.23 },         -- unterbrechbarer Zauber
 			castColorLocked = { r = 0.54, g = 0.54, b = 0.54 },   -- nicht unterbrechbarer Zauber
+			kickColor = true,           -- unterbrechbare Zauber nach deinem Kick faerben (bereit / klingt ab)
+			castColorCooldown = { r = 0.62, g = 0.30, b = 0.26 }, -- unterbrechbarer Zauber, dein Kick klingt noch ab
 			glowColor = { r = 1, g = 0.83, b = 0.3 },             -- Hervorhebung
 			glowAlpha = 0.12,
 			opacity = 0.96,             -- Deckkraft des Fensters
@@ -312,6 +314,7 @@ local defaults = {
 			healOnly = false,       -- nur Heilzauber melden (wenn sich das feststellen laesst)
 			soundUnknown = true,    -- bei "nur Heilzauber" und geheimer Zauber-ID Ton/Sprache trotzdem fuer jeden Zauber
 			plateCasts = true,      -- auch Zauber anderer Gegner (Namensschilder) melden, nicht nur die des Ziels
+			kickColor = true,       -- Zauberbalken der Karte nach deinem Kick faerben (bereit: gold, klingt ab: rot)
 			soloGap = 8,            -- allein: Sekunden Pause zwischen zwei Hinweisen (0 = aus)
 			minCast = 0,            -- Zauber kuerzer als diese Sekunden nicht melden (0 = aus)
 			flashcolor = { r = 0.3, g = 0.5, b = 1 },  -- Farbe des Bildschirm-Blitzes (Standard: Blau)
@@ -605,6 +608,9 @@ function SexyInterrupter:InitOptions()
         elseif msg == 'debug' then
             SexyInterrupter.debug = not SexyInterrupter.debug;
             DEFAULT_CHAT_FRAME:AddMessage("SexyInterrupter: Debug " .. (SexyInterrupter.debug and "an" or "aus"), 1, 0.5, 0);
+        elseif msg == 'comm' then
+            -- empfangene Addon-Nachrichten (Kicks, Versionen, Spielerinfos) im Chat zeigen
+            SexyInterrupter:ToggleCommLog();
         elseif msg == 'probe' then
             SexyInterrupter:ToggleProbe();
         elseif msg == 'range' then
@@ -640,6 +646,9 @@ function SexyInterrupter:InitOptions()
             end
         elseif msg == 'kick' then
             SexyInterrupter:MarkOwnInterrupt();
+        elseif msg == 'important' or msg:sub(1, 10) == 'important ' then
+            -- /si important: alle Zauber nach Blizzards Markierung "wichtig" durchsuchen; /si important <ID>: einen Zauber pruefen
+            SexyInterrupter:ScanImportantSpells(strtrim(msg:sub(10)));
         elseif msg == 'add' or msg:sub(1, 4) == 'add ' then
             -- /si add Zaubername: Zauber zur Liste der Instanz; ohne Namen der Zauber, den dein Ziel gerade wirkt (als Makro nutzbar)
             SexyInterrupter:AddKickSpellCommand(strtrim(msg:sub(4)));
