@@ -296,7 +296,7 @@ function S.list(host, c)
 
 	local w = c.win;
 	w:SetBackdropColor(Look.WINDOW_BG[1], Look.WINDOW_BG[2], Look.WINDOW_BG[3], SexyInterrupter:WindowOpacity() or Look.WINDOW_BG[4]);
-	w.band:SetColorTexture(0.15, 0.12, 0.07, SexyInterrupter:WindowOpacity() or 0.96);
+	w.band:SetColorTexture(SexyEditModeUI.BAND[1], SexyEditModeUI.BAND[2], SexyEditModeUI.BAND[3], SexyInterrupter:WindowOpacity() or 1);
 
 	-- Kopfzeile und Abstand nach oben (wie SexyInterrupter:ListTopPad)
 	local hide = ui.window.hideHeader and true or false;
@@ -389,7 +389,9 @@ function S.card(host, c)
 		-- roter, pulsierender Schein
 		local glow = CreateFrame("Frame", nil, w);
 		glow:SetAllPoints(w);
-		w.glowObj = A.NineSliceGlow(glow, w, 128, 48, 48, 32);
+		local SEMg = LibStub("SexyEditMode-1.0", true);
+		local glowOut = (SexyInterrupter:SharedStyle() ~= nil and SEMg and SEMg.Style and SEMg.Style:AccentColor() ~= nil) and 48 or 32;
+		w.glowObj = A.NineSliceGlow(glow, w, 128, 48, 48, glowOut);   -- mit Daylight UI ganz außerhalb der Karte, wie im echten Fenster
 		local pulse = glow:CreateAnimationGroup();
 		local fade = pulse:CreateAnimation("Alpha");
 
@@ -440,7 +442,7 @@ function S.card(host, c)
 		bar:SetMinMaxValues(0, CAST_TIME);
 		bar.bg = bar:CreateTexture(nil, "BACKGROUND");
 		bar.bg:SetAllPoints();
-		bar.bg:SetColorTexture(0.21, 0.19, 0.14, 1);
+		bar.bg:SetColorTexture(SexyEditModeUI.EDGE[1], SexyEditModeUI.EDGE[2], SexyEditModeUI.EDGE[3], 1);
 		w.bar = bar;
 
 		local SEM = LibStub("SexyEditMode-1.0", true);
@@ -468,6 +470,25 @@ function S.card(host, c)
 	end
 
 	local w = c.win;
+
+	-- Daylight UI übernehmen (SexyEditMode): Hülle von Daylight UI und neutrales Band wie bei der echten Karte
+	do
+		local SEMc = LibStub("SexyEditMode-1.0", true);
+
+		if SEMc and SEMc.Style then
+			local dayLook = SEMc.Style:Window(w, SexyInterrupter:SharedStyle() ~= nil);
+			local bc = dayLook and SexyEditModeUI.BAND or A.BAND;
+
+			if w.band then
+				w.band:SetColorTexture(bc[1], bc[2], bc[3], 1);
+			end
+
+			if not dayLook then
+				w:SetBackdropColor(Look.WINDOW_BG[1], Look.WINDOW_BG[2], Look.WINDOW_BG[3], Look.WINDOW_BG[4]);
+				w:SetBackdropBorderColor(A.EDGE[1], A.EDGE[2], A.EDGE[3], A.EDGE[4]);
+			end
+		end
+	end
 	local n = p.notification;
 	local hide = n.hideHeader and true or false;
 	local top = hide and 6 or Look.HEAD;
@@ -721,7 +742,7 @@ function S.marks(host, c)
 	w:SetHeaderShown(not hide);
 	w:SetBadge((n > 0 and m.showBadge ~= false) and string.format(L["%d active"], n) or "");
 	w:SetBackdropColor(Look.WINDOW_BG[1], Look.WINDOW_BG[2], Look.WINDOW_BG[3], m.opacity or Look.WINDOW_BG[4]);
-	w.band:SetColorTexture(0.15, 0.12, 0.07, m.opacity or 0.96);
+	w.band:SetColorTexture(SexyEditModeUI.BAND[1], SexyEditModeUI.BAND[2], SexyEditModeUI.BAND[3], m.opacity or 1);
 
 	for i, r in ipairs(w.rows) do
 		local e = c.entries[i];

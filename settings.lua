@@ -254,7 +254,7 @@ local defaults = {
                 -- unten dazu, wie z. B. bei einer Buff-Liste).
                 growUp = false,
                 rowgap = 3,           -- Abstand zwischen den Zeilen (Pixel)
-                opacity = 0.96,       -- Deckkraft des Fensterhintergrunds
+                opacity = 1,       -- Deckkraft des Fensterhintergrunds
                 showBadge = true,     -- Abzeichen "2 bereit" in der Kopfzeile
                 square = false        -- eckige statt runde Leisten
 			},
@@ -290,7 +290,7 @@ local defaults = {
 			castColorCooldown = { r = 0.62, g = 0.30, b = 0.26 }, -- unterbrechbarer Zauber, dein Kick klingt noch ab
 			glowColor = { r = 1, g = 0.83, b = 0.3 },             -- Hervorhebung
 			glowAlpha = 0.12,
-			opacity = 0.96,             -- Deckkraft des Fensters
+			opacity = 1,             -- Deckkraft des Fensters
 			showTarget = true,          -- weißer Rahmen um das Ziel
 			showBadge = true,           -- Abzeichen "N aktiv"
 			showIcon = true,            -- Raid-Symbol

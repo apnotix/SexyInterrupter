@@ -181,14 +181,9 @@ local function SoftClassColor(c)
 	return soft(c.r), soft(c.g), soft(c.b);
 end
 local DIVIDER = { 0.21, 0.19, 0.14, 1 };     -- Trennlinie
-local BAND = { 0.15, 0.12, 0.07, 0.96 };     -- Titelband
+local BAND = { 0.15, 0.12, 0.07, 1 };     -- Titelband
 local COOLING = { 0.22, 0.17, 0.08 };        -- Leiste, solange der Cooldown läuft (dunkles Braun)
-local TONES = {
-	ok = { bg = { 0.082, 0.188, 0.11 }, fg = { 0.48, 0.88, 0.56 } },
-	warn = { bg = { 0.227, 0.173, 0.063 }, fg = { 0.94, 0.75, 0.29 } },
-	grey = { bg = { 0.16, 0.145, 0.12 }, fg = { 0.66, 0.61, 0.54 } },
-	lack = { bg = { 0.231, 0.102, 0.09 }, fg = { 1, 0.6, 0.56 } },
-};
+local TONES = SexyEditModeUI.TONES;   -- Etikettenfarben (SexyEditMode; mit Daylight UI dessen Farben)
 
 if LSM.LOCALE_BIT_western then
 	LSM:Register("font", "Marcellus", FONT_DIR .. "Marcellus-Regular.ttf", LSM.LOCALE_BIT_western);
@@ -241,7 +236,7 @@ local function MakePill(parent)
 		self.text:SetFont(TextFont(), size or 11, "");
 		self.text:SetText(text);
 		self.text:SetTextColor(t.fg[1], t.fg[2], t.fg[3]);
-		self.bg:SetColorTexture(t.bg[1], t.bg[2], t.bg[3], 1);
+		SexyEditModeUI.Style:Pill(self.bg, t);
 
 		-- Ist der Text ein "geheimer Wert", laesst sich seine Breite nicht rechnen: dann feste Breite
 		local ok, width = pcall(function() return self.text:GetStringWidth() + 14; end);
@@ -263,7 +258,7 @@ end
 local function CreateBand(frame, title, bandColor, titleColor)
 	local band = frame:CreateTexture(nil, "BACKGROUND", nil, 1);
 	local bc = bandColor or BAND;
-	local tc = titleColor or { 0.91, 0.76, 0.42 };
+	local tc = titleColor or SexyEditModeUI.GOLD;
 
 	band:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3);
 	band:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3);
@@ -272,7 +267,8 @@ local function CreateBand(frame, title, bandColor, titleColor)
 	frame.band = band;
 
 	frame.title = frame:CreateFontString(nil, "OVERLAY");
-	frame.title:SetFont(TitleFont(), 14 + (shared and shared.titleDelta or 0), "");   -- Überschrift: Unterschied aus dem gemeinsamen Stil
+	if SexyEditModeUI and SexyEditModeUI.Style and SexyEditModeUI.Style.SpaceTitle then SexyEditModeUI.Style:SpaceTitle(frame.title) end;
+	frame.title:SetFont(TitleFont(), 14 + (shared and shared.titleDelta or 0), "OUTLINE");   -- Überschrift (schwarze Umrandung): Unterschied aus dem gemeinsamen Stil
 	frame.title:SetTextColor(tc[1], tc[2], tc[3]);
 	frame.title:SetPoint("LEFT", band, "LEFT", 8, 0);
 	frame.title:SetText(title);
@@ -280,11 +276,13 @@ local function CreateBand(frame, title, bandColor, titleColor)
 	local badgeBg = frame:CreateTexture(nil, "ARTWORK");
 	badgeBg:SetPoint("RIGHT", band, "RIGHT", -6, 0);
 	badgeBg:SetHeight(18);
-	badgeBg:SetColorTexture(0.165, 0.14, 0.10, 1);
+	badgeBg:SetColorTexture(SexyEditModeUI.EDGE[1], SexyEditModeUI.EDGE[2], SexyEditModeUI.EDGE[3], 1);
+	if SexyEditModeUI.Style and SexyEditModeUI.Style.Outline then SexyEditModeUI.Style:Outline(badgeBg) end;
 	local badgeText = frame:CreateFontString(nil, "OVERLAY");
 	badgeText:SetFont(TextFont(), 11, "");
 	badgeText:SetPoint("CENTER", badgeBg, "CENTER", 0, 0);
 	badgeText:SetTextColor(0.78, 0.73, 0.64);
+	if SexyEditModeUI.Style.Badge then SexyEditModeUI.Style:Badge(badgeBg, badgeText) end;
 
 	function frame:SetBadge(text)
 		self.badgeValue = text;
@@ -313,13 +311,13 @@ end
 -- Rahmen wie im SexyQuestHelper-Fenster: Tooltip-Fläche und Tooltip-Rand (12 px, gold gefärbt).
 -- Hintergrund- und Randfarbe sind fest (Quest-Look) und nicht einstellbar.
 local BACKDROP = {
-	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+	bgFile = "Interface\\Buttons\\WHITE8x8",
 	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 	edgeSize = 12,
 	insets = { left = 3, right = 3, top = 3, bottom = 3 },
 };
 
-local WINDOW_BG = { 0.08, 0.065, 0.05, 0.96 };
+local WINDOW_BG = { 0.08, 0.065, 0.05, 1 };
 local WINDOW_EDGE = { 0.42, 0.34, 0.15, 1 };
 local ICON_EDGE = { 0.42, 0.34, 0.15, 1, 2 };   -- Rahmen um das Fähigkeiten-Icon: r, g, b, a, Stärke in px
 local DEFAULT_BG, DEFAULT_EDGE, DEFAULT_ICON = { unpack(WINDOW_BG) }, { unpack(WINDOW_EDGE) }, { unpack(ICON_EDGE) };
@@ -341,6 +339,10 @@ function SexyInterrupter:UpdateSharedStyle()
 	for i = 1, 5 do
 		ICON_EDGE[i] = icon[i];
 	end
+
+	local band = shared and shared.band or { 0.15, 0.12, 0.07 };
+
+	BAND[1], BAND[2], BAND[3] = band[1], band[2], band[3];
 end
 
 function SexyInterrupter:SharedStyle()
@@ -390,6 +392,10 @@ local function ApplyBackdrop(frame, alphaOverride)
 	frame:SetBackdrop(shared and shared.backdrop or BACKDROP);
 	frame:SetBackdropColor(WINDOW_BG[1], WINDOW_BG[2], WINDOW_BG[3], alpha);
 	frame:SetBackdropBorderColor(WINDOW_EDGE[1], WINDOW_EDGE[2], WINDOW_EDGE[3], WINDOW_EDGE[4]);
+
+	if SEM.Style then
+		SEM.Style:Window(frame, shared ~= nil);
+	end
 end
 
 SexyInterrupter.Look = {
@@ -419,7 +425,7 @@ local function CardBody()
 	return math.max(ALERT_BODY, icon + 52);
 end
 local ALERT_EDGE = { 0.54, 0.20, 0.15, 1 };
-local ALERT_BAND = { 0.18, 0.08, 0.07, 0.96 };
+local ALERT_BAND = { 0.18, 0.08, 0.07, 1 };
 
 -- Weicher Schein um ein Ziel: neun Texturteile (vier Ecken fest, Kanten und Mitte gedehnt)
 -- aus media/glow128.tga, wie die Gewinner-Anzeige in SexyLoot. Liefert ein Objekt mit
@@ -465,12 +471,13 @@ SexyInterrupter.Look.ALERT = { W = ALERT_W, BODY = ALERT_BODY, EDGE = ALERT_EDGE
 
 local function CreateAlertCard(addon)
 	local c = CreateFrame("Frame", "SexyInterrupterInterruptNowText", UIParent);
+	c:SetFrameStrata("DIALOG");   -- der Hinweis soll nie hinter Gruppenrahmen liegen
 	c:SetSize(ALERT_W, ALERT_H);
 
 	local p = CreateFrame("Frame", nil, c, BackdropTemplateMixin and "BackdropTemplate" or nil);
 	p:SetAllPoints(c);
 	p:SetBackdrop(BACKDROP);
-	p:SetBackdropColor(0.08, 0.065, 0.05, 0.96);
+	p:SetBackdropColor(0.08, 0.065, 0.05, 1);
 	p:SetBackdropBorderColor(ALERT_EDGE[1], ALERT_EDGE[2], ALERT_EDGE[3], ALERT_EDGE[4]);
 	CreateBand(p, L["Interrupt now"] .. "!", ALERT_BAND, { 1, 0.71, 0.66 });
 	p:SetBadge(L["You are up"]);
@@ -481,7 +488,10 @@ local function CreateAlertCard(addon)
 	-- liegt in einem eigenen Frame über der Karte und ist innen durchsichtig.
 	local glow = CreateFrame("Frame", nil, p);
 	glow:SetAllPoints(p);
-	p.glowObj = NineSliceGlow(glow, p, 128, 48, 48, 32);
+	-- Mit Daylight UI liegt der Schein ganz außerhalb der Karte (out = Eckgröße): sonst leuchtet sein innerer Teil als rosa Ring
+	-- über der Hülle von Daylight UI. Gilt ab dem Anlegen der Karte (nach dem Umschalten /reload).
+	local glowOut = (shared ~= nil and SEM.Style:AccentColor() ~= nil) and 48 or 32;
+	p.glowObj = NineSliceGlow(glow, p, 128, 48, 48, glowOut);
 	p.glowObj:SetColor(1, 0.3, 0.2, 1);
 	p.glow = glow;
 
@@ -532,14 +542,14 @@ local function CreateAlertCard(addon)
 	mark:RegisterForClicks("LeftButtonUp");
 	mark.bg = mark:CreateTexture(nil, "BACKGROUND");
 	mark.bg:SetAllPoints();
-	mark.bg:SetColorTexture(0.165, 0.14, 0.10, 1);
+	mark.bg:SetColorTexture(SexyEditModeUI.EDGE[1], SexyEditModeUI.EDGE[2], SexyEditModeUI.EDGE[3], 1);
 	mark.hl = mark:CreateTexture(nil, "HIGHLIGHT");
 	mark.hl:SetAllPoints();
 	mark.hl:SetColorTexture(1, 1, 1, 0.12);
 	mark.text = mark:CreateFontString(nil, "OVERLAY");
 	StyleText(mark.text, LSM:Fetch("font", "Inter") or STANDARD_TEXT_FONT, 10);
 	mark.text:SetPoint("CENTER");
-	mark.text:SetTextColor(0.91, 0.76, 0.42);
+	mark.text:SetTextColor(SexyEditModeUI.GOLD[1], SexyEditModeUI.GOLD[2], SexyEditModeUI.GOLD[3]);
 	mark:SetScript("OnClick", function()
 		addon:ToggleKicklist(c.cast);
 		c:UpdateMark();
@@ -552,6 +562,21 @@ local function CreateAlertCard(addon)
 		local n = addon.db.profile.notification;
 		local p = self.panel;
 		local top = n.hideHeader and 6 or HEAD;
+
+		-- Daylight UI übernehmen (SexyEditMode): Hülle von Daylight UI statt des roten Rands, neutrales Titelband; der rote Schein,
+		-- der Titel und die Symbolfarben bleiben (das ist die Warnung)
+		if SEM.Style then
+			local dayLook = SEM.Style:Window(p, shared ~= nil);
+			local bc = dayLook and SexyEditModeUI.BAND or ALERT_BAND;
+
+			if p.band then
+				p.band:SetColorTexture(bc[1], bc[2], bc[3], 1);
+			end
+
+			if not dayLook then
+				p:SetBackdropBorderColor(ALERT_EDGE[1], ALERT_EDGE[2], ALERT_EDGE[3], ALERT_EDGE[4]);
+			end
+		end
 
 		p.glow:SetShown(n.glow ~= false);
 		p.glowObj:SetColor(n.glowcolor.r, n.glowcolor.g, n.glowcolor.b, 1);
@@ -603,7 +628,7 @@ local function CreateAlertCard(addon)
 	bar:SetStatusBarColor(0.94, 0.75, 0.29, 1);
 	bar.bg = bar:CreateTexture(nil, "BACKGROUND");
 	bar.bg:SetAllPoints();
-	bar.bg:SetColorTexture(0.21, 0.19, 0.14, 1);
+	bar.bg:SetColorTexture(SexyEditModeUI.EDGE[1], SexyEditModeUI.EDGE[2], SexyEditModeUI.EDGE[3], 1);
 	bar:Hide();
 	p.bar = bar;
 	if SEM.ShineBar then SEM:ShineBar(bar, { addon = "SexyInterrupter" }); end
@@ -837,6 +862,7 @@ function SexyInterrupter:CreateUi()
 	end
 	-- Frame: Anchor
 	local f = CreateFrame("Frame", "SexyInterrupterAnchor", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil);
+	f:SetFrameStrata("HIGH");   -- über den Einheiten- und Aktionsleisten anderer Addons (MEDIUM, z. B. Daylight UI)
 
     -- The old options panel allowed any width (-9999..9999); the Edit Mode
     -- slider only covers 100-400, so bring stored values into that range once.
@@ -899,6 +925,7 @@ function SexyInterrupter:CreateUi()
 
 	-- Titelband mit Badge ("N bereit", siehe UpdateInterrupterStatus)
 	CreateBand(f, L["Interrupts"]);
+	ApplyBackdrop(f);   -- noch einmal: erst jetzt gibt es das Band, an dem das Theme seine Kopfschichten anbringt
 
 	-- Frame: InterruptMessage - Karte "Unterbrich jetzt!" (siehe CreateAlertCard)
 	local c = CreateAlertCard(self);
@@ -961,6 +988,46 @@ function SexyInterrupter:CreateUi()
 			addon = "SexyInterrupter",
 			description = (GetLocale() == "deDE" and "Welche Zauber deines Ziels in einer Instanz gemeldet werden. Neue Zauber erscheinen hier von selbst." or "Which spells of your target are reported in an instance. New spells show up here by themselves."),
 			settings = self:KicklistPageSettings(true),
+		});
+	end
+
+	-- Ersteinrichtung (SexyEditMode: Setup.lua): welche Fenster und Hinweise gewünscht sind; /sem setup SexyInterrupter öffnet sie wieder
+	if SEM.RegisterSetup then
+		local de = GetLocale() == "deDE";
+		local function T(d, e) return de and d or e; end
+		local function P() return SexyInterrupter.db.profile; end
+		local samples = SexyInterrupterSamples;
+		SEM:RegisterSetup("SexyInterrupter", {
+			title = T("Willkommen bei SexyInterrupter", "Welcome to SexyInterrupter"),
+			intro = T("Wähle, was angezeigt und gemeldet werden soll. Jede Kachel zeigt, wie das Fenster aussieht. Alles lässt sich später im Einstellungsfenster (/sem) ändern.",
+				"Choose what should be shown and reported. Each tile shows what the window looks like. You can change everything later in the settings window (/sem)."),
+			tiles = true,   -- Kachel-Ansicht: je Fenster eine Kachel mit seiner Vorschau darin, dazu kleine Schalter
+			toggles = {
+				{ name = T("Interrupter-Liste", "Interrupter list"), hint = T("Wer unterbrechen kann, mit Abklingzeit", "Who can interrupt, with cooldown"),
+					get = function() return not P().ui.editModeAnchorDB.hidden; end,
+					set = function(v) P().ui.editModeAnchorDB.hidden = (not v) and true or nil; end,
+					sample = samples and samples.list },
+				{ name = T("Karte \"Jetzt unterbrechen\"", "\"Interrupt now\" card"), hint = T("Sagt dir, wann du dran bist", "Tells you when it is your turn"),
+					get = function() return P().notification.message and true or false; end,
+					set = function(v) P().notification.message = v and true or false; end,
+					sample = samples and samples.card },
+				{ name = T("Gegner-Markierungen", "Enemy marks"), hint = T("Gegner mit Symbol, Leben und Zauberbalken", "Enemies with marker, health and cast bar"),
+					get = function() return P().marks.enabled and true or false; end,
+					set = function(v) P().marks.enabled = v and true or false; end,
+					sample = samples and samples.marks },
+				{ name = T("Ton", "Sound"), hint = T("Ein Ton, wenn du unterbrechen sollst", "A sound when you should interrupt"),
+					get = function() return P().notification.sound and true or false; end,
+					set = function(v) P().notification.sound = v and true or false; end },
+				{ name = T("Sprachausgabe", "Speech"), hint = T("Sagt an, wenn du dran bist", "Speaks when it is your turn"),
+					get = function() return P().notification.tts and true or false; end,
+					set = function(v) P().notification.tts = v and true or false; end },
+				{ name = T("Nur im Kampf zeigen", "Show in combat only"), hint = T("Die Liste erscheint erst im Kampf", "The list appears in combat only"),
+					get = function() return P().general.modeincombat and true or false; end,
+					set = function(v) P().general.modeincombat = v and true or false; self:UpdateFrames(); end },
+				{ name = T("Heiler ignorieren", "Ignore healers"), hint = T("Heiler kommen nicht in die Reihenfolge", "Healers are left out of the order"),
+					get = function() return P().general.ignoreHealer and true or false; end,
+					set = function(v) P().general.ignoreHealer = v and true or false; self:UpdateInterrupterStatus(); end },
+			},
 		});
 	end
 
@@ -1228,7 +1295,7 @@ function SexyInterrupter:AnchorSettings()
 		{ type = "divider", name = L["Colors and bars"] },
 		(function()
 			local spec = Slider(L["Window opacity"], 30, 100, 2,
-				function() return math.floor((profile.ui.window.opacity or 0.96) * 100 + 0.5); end,
+				function() return math.floor((profile.ui.window.opacity or 1) * 100 + 0.5); end,
 				function(value) profile.ui.window.opacity = value / 100; end);
 			spec.format = function(v) return v .. " %"; end;
 			spec.hidden = sharedHidden;

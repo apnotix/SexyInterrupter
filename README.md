@@ -77,6 +77,10 @@ Einstellungen werden pro Profil gespeichert und überstehen `/reload` sowie Wech
 
 ---
 
+## 🧭 Ersteinrichtung
+
+Nach dem ersten Start öffnet sich ein Fenster: je eine Kachel für die Interrupter-Liste, die Karte „Jetzt unterbrechen“ und die Gegner-Markierungen mit ihrer Vorschau (Klick = ein/aus), dazu Ton, Sprachausgabe, „Nur im Kampf zeigen“ und „Heiler ignorieren“. Mit `/sem setup SexyInterrupter` kommst du jederzeit zurück.
+
 ## 🎨 Gemeinsamer Stil
 Mit dem Haken **„Gemeinsamen Stil nutzen (SexyEditMode)“** oben in der Darstellung kommen Schriften, Titelgröße, Balkentextur, Fensterrahmen, Icon-Rahmen der Fähigkeiten, Hintergrund und Deckkraft aus SexyEditMode (/sem › SexyEditMode › Gemeinsamer Stil). Die Schriftgröße des Inhalts bleibt die eigene. Die eigenen Optionen für den Rest sind dann ausgeblendet und gelten wieder, sobald der Haken aus ist.
 

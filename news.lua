@@ -5,6 +5,10 @@ if not (SEM and SEM.RegisterNews) then return end
 
 SEM:RegisterNews("SexyInterrupter", {
 	color = { 0.78, 0.48, 1 },
+	{ v = "3.0.55",
+		{ "Ersteinrichtung", "Beim ersten Start öffnet sich ein Fenster: je eine Kachel für die Interrupter-Liste, die Karte „Jetzt unterbrechen“ und die Gegner-Markierungen mit Vorschau (ein/aus), dazu Ton, Sprachausgabe, „Nur im Kampf zeigen“ und „Heiler ignorieren“. Mit /sem setup SexyInterrupter öffnest du es wieder.",
+		  "First-time setup", "At the first start a window opens: one tile each for the interrupter list, the \"Interrupt now\" card and the enemy marks with a preview (on/off), plus sound, speech, \"show in combat only\" and \"ignore healers\". /sem setup SexyInterrupter opens it again." },
+	},
 	{ v = "3.0.49",
 		{ "Einstellungen geordnet", "Die Einstellungen sind wie in allen Sexy-Addons geordnet: Inhalt, Größe und Abstände, Schrift, Farben und Balken. „Heiler ignorieren“ und „Feste Rotation“ stehen bei Verhalten, die Meldung ist in „Wann melden“ und „Wie melden“ geteilt.",
 		  "Settings ordered", "The settings are ordered like in all Sexy addons: content, size and spacing, font, colors and bars. \"Ignore healers\" and \"Fixed rotation order\" are under behavior, the notification is split into \"When to report\" and \"How to report\"." },

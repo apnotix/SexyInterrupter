@@ -1039,7 +1039,7 @@ function SexyInterrupter:UpdateMarkFrame()
 		windowHeight = Head(profile) + lastY + lastH + PADDING;
 	end
 
-	local windowKey = width .. "|" .. windowHeight .. "|" .. tostring(profile.hideHeader) .. "|" .. (profile.opacity or 0.96);
+	local windowKey = width .. "|" .. windowHeight .. "|" .. tostring(profile.hideHeader) .. "|" .. (profile.opacity or 1);
 
 	if window.styleKey ~= windowKey then
 		window.styleKey = windowKey;
@@ -1148,6 +1148,7 @@ function SexyInterrupter:CreateMarkFrame(helpers)
 	local profile = self.db.profile.marks;
 	local ui = self.db.profile.ui;
 	local f = CreateFrame("Frame", "SexyInterrupterMarks", UIParent);
+	f:SetFrameStrata("HIGH");   -- über den Einheiten- und Aktionsleisten anderer Addons (MEDIUM, z. B. Daylight UI)
 
 	f.rows = {};
 	f.clickButtons = {};
@@ -1229,7 +1230,7 @@ function SexyInterrupter:CreateMarkFrame(helpers)
 				function(value) P().rowGap = value; end),
 			{ type = "divider", name = L["Colors and bars"] },
 			H.Slider(L["Window opacity"], 30, 100, 2,
-				function() return math.floor((P().opacity or 0.96) * 100 + 0.5) end,
+				function() return math.floor((P().opacity or 1) * 100 + 0.5) end,
 				function(value) P().opacity = value / 100; end),
 			H.Color(L["Health color"], false,
 				function() local c = P().hpColor; return c.r, c.g, c.b, 1; end,

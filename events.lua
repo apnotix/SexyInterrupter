@@ -511,6 +511,34 @@ end
 -- we're registered for (we register broadly, like the other UNIT_SPELLCAST_*
 -- handlers, and filter by name below) with a plain numeric spellID in normal
 -- group content. Mirrors the SPELL_CAST_SUCCESS branch of the old handler.
+-- Zaubername -> Rang-1-ID der Familie (einmal aus den bekannten Familien aufgebaut,
+-- sprachunabhängig, da der Name vom Client kommt).
+local function SpellNameOf(spellId)
+	if C_Spell and C_Spell.GetSpellName then
+		return C_Spell.GetSpellName(spellId);
+	end
+
+	return GetSpellInfo and (GetSpellInfo(spellId));
+end
+
+function SexyInterrupter:RootSpellByName(spellID)
+	if not self.nameRoots then
+		self.nameRoots = {};
+
+		for _, root in ipairs({ 8042, 72, 1766, 6552, 19244, 119910 }) do
+			local n = SpellNameOf(root);
+
+			if n then
+				self.nameRoots[n] = root;
+			end
+		end
+	end
+
+	local n = SpellNameOf(spellID);
+
+	return n and self.nameRoots[n] or nil;
+end
+
 function SexyInterrupter:UNIT_SPELLCAST_SUCCEEDED(...)
 	local event, unitTarget, castGUID, spellID = ...;
 	-- /si debug: warum ein Kick eines Gruppenmitglieds nicht gezählt wird (nur für Gruppen-Units, siehe Zeile darunter)
@@ -561,7 +589,15 @@ function SexyInterrupter:UNIT_SPELLCAST_SUCCEEDED(...)
 	local sharedAs = self.sharedCooldownSpells[spellID];
 
 	if not self.interruptSpellSet[spellID] and not sharedAs then
-		return;
+		-- Unbekannte ID (z. B. andere Ränge/IDs auf Forever): über den Zaubernamen
+		-- auf die bekannte Familie (Rang 1) abbilden.
+		local root = self:RootSpellByName(spellID);
+
+		if not root then
+			return;
+		end
+
+		spellID = root;
 	end
 
 	local isKick = not sharedAs;

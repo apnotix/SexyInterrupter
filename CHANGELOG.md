@@ -1,5 +1,11 @@
-3.0.49
-
+- The interrupter list and the enemy marks lie on the frame strata HIGH, the "Interrupt now" card on DIALOG, so they are no longer hidden behind the unit and group frames of other addons (Daylight UI).
+- First-time setup (SexyEditMode, `/sem setup SexyInterrupter`; opens once after the update): switch the interrupter list, the "Interrupt now" card, the enemy marks, sound, speech, "show in combat only" and "ignore healers" on or off, each window on a tile with its preview inside (dimmed when off). Needs the new SexyEditMode.
+- The badge in the title band ("2 ready", "N active") uses the shared badge look of SexyEditMode (`lib.Style:Badge`).
+- Badges and pills (also the badge in the title band) have a light black 1 px outline.
+- Window titles in the title bands have a black outline.
+- With "Adopt Daylight UI" (SexyEditMode, shared style) the "Interrupt now" card gets Daylight UI's window shell and a neutral title band; the red glow and the warning colors stay.
+- Kicks with unknown spell IDs now count too: if a cast is not in the interrupt list, it is matched by spell name to the known families (e.g. Earth Shock, Shield Bash, Kick, Pummel, Spell Lock). Fixes missing shaman kicks when Forever uses other Earth Shock IDs. `/si debug` still shows the real spell ID.
+- Default opacity of all windows is now 100 % (before 96 %); the opacity sliders stay. Saved values are kept; the settings dialog, the ledgers and the title bands are opaque by default too. The window fill is now a solid texture: the tooltip texture used before was translucent even at 100 %.
 - Settings of the enemy marks in the same scheme: Content, Size and spacing, Colors and bars, then the cast bar and the symbols as before.
 - Settings of the "Interrupt now" card in the same scheme: "Look" with Content, Size and spacing, Font, Colors and bars; "Notification" split into "When to report" (only healing spells, other nearby enemies, short casts, pause when solo) and "How to report" (message, flash, sound, chat).
 - Settings of the interrupter list ordered like in all Sexy addons: "Look" with the sections Content, Size and spacing, Font, Colors and bars; "Ignore healers" and "Fixed rotation order" moved to "Behavior" (they change who is next, not the look). In the previews of the list, the card and the enemy marks, parts now also light up for the other settings they belong to (bars: texture, bar colors, own row; names: font, outline, text colors; cast bars: their colors and highlight; glow: its color; marker symbols: "Show marker icon").

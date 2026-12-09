@@ -77,6 +77,10 @@ Settings are saved per profile and survive `/reload` and Edit Mode layout change
 
 ---
 
+## 🧭 First-time setup
+
+After the first start a window opens: one tile each for the interrupter list, the "Interrupt now" card and the enemy marks with their preview (click = on/off), plus sound, speech, "show in combat only" and "ignore healers". `/sem setup SexyInterrupter` brings it back any time.
+
 ## 🎨 Shared style
 With the tick **"Use the shared style (SexyEditMode)"** at the top of the look settings, fonts, title size, bar texture, window border, the frame of the ability icons, background and opacity come from SexyEditMode (/sem › SexyEditMode › Shared style). The font size of the content stays your own. The own options for the rest are hidden then and apply again once the tick is off.
 
