@@ -1148,7 +1148,8 @@ function SexyInterrupter:CreateMarkFrame(helpers)
 	local profile = self.db.profile.marks;
 	local ui = self.db.profile.ui;
 	local f = CreateFrame("Frame", "SexyInterrupterMarks", UIParent);
-	f:SetFrameStrata("HIGH");   -- über den Einheiten- und Aktionsleisten anderer Addons (MEDIUM, z. B. Daylight UI)
+	f:SetFrameStrata("MEDIUM");   -- wie Daylight UI auf MEDIUM, aber mit hohem Frame-Level darüber (sonst läge es hinter dessen Einheiten- und Aktionsleisten)
+	f:SetFrameLevel(100);
 
 	f.rows = {};
 	f.clickButtons = {};

@@ -50,7 +50,7 @@ local function MakeRow(w, i)
 
 	r.highlight = r.bar:CreateTexture(nil, "ARTWORK");
 	r.highlight:SetAllPoints();
-	r.highlight:SetColorTexture(1, 0.82, 0, 0.25);
+	r.highlight:SetColorTexture(1, 1, 1, 0.12);
 	r.highlight:Hide();
 
 	r.role = r.bar:CreateTexture(nil, "OVERLAY");

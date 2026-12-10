@@ -183,21 +183,56 @@ function SexyInterrupter:PlayAlertSound(value)
 	LibStub("SexyEditMode-1.0"):PlaySound(value or DEFAULT_SOUND_PATH, "Master", DEFAULT_SOUND_PATH);
 end
 
-function SexyInterrupter:GetInterrupter(name, realm)
-	local retVal = nil;
+-- Ein Spieler ist durch seinen vollen Namen ("Name-Welt") bestimmt; angezeigt wird nur der Vorname. Gleichnamige Spieler auf verschiedenen Welten
+-- (z. B. dein zweiter Charakter) bleiben so getrennt. Gesucht wird erst nach dem vollen Namen (auch ohne Leerzeichen in der Welt), dann nach dem
+-- Vornamen: gibt es ihn mehrfach, gilt der Spieler deiner eigenen Welt; mit angegebener Welt nur, wenn der Vorname eindeutig ist.
+local function NoSpace(text) return (tostring(text or ""):gsub("%s", "")); end
 
+function SexyInterrupter:GetInterrupter(name, realm)
 	if realm then
 		name = name .. '-' .. realm;
 	end
 
-	for cx, value in pairs(SI_Globals.interrupters) do
-		if value.fullname == name or value.name == name then
-			retVal = value;
-			break;
+	local hasRealm = name:find("-", 1, true) ~= nil;
+	local bare = name:match("^([^%-]+)") or name;
+	local flat = NoSpace(name);
+	local byName, legacy, legacyCount = nil, nil, 0;
+	local ownRealm = NoSpace(GetRealmName());
+	local sameRealm;
+
+	for _, value in pairs(SI_Globals.interrupters) do
+		if value.fullname == name then
+			return value;
+		end
+
+		if hasRealm and NoSpace(value.fullname) == flat then
+			return value;
+		end
+
+		local valueBare = value.name or (value.fullname and value.fullname:match("^([^%-]+)"));
+
+		if valueBare == bare then
+			byName = byName or value;
+
+			local r = NoSpace(value.realm or (value.fullname and value.fullname:match("^[^%-]+%-(.+)$")));
+
+			if r == "" then
+				legacy = legacy or value;   -- alter Eintrag ohne Welt
+				legacyCount = legacyCount + 1;
+			end
+
+			if r == "" or r == ownRealm then
+				sameRealm = sameRealm or value;
+			end
 		end
 	end
 
-	return retVal;
+	if hasRealm then
+		-- mit angegebener Welt: nur ein eindeutiger alter Eintrag ohne Welt passt; ein gleichnamiger Spieler einer anderen Welt nie
+		return legacyCount == 1 and legacy or nil;
+	end
+
+	return sameRealm or byName;
 end
 
 -- Resolves the roster entry for a unit token. Entries are keyed by whatever
@@ -218,6 +253,8 @@ function SexyInterrupter:GetInterrupterByUnit(unit)
 
 	if realm and realm ~= "" then
 		interrupter = SexyInterrupter:GetInterrupter(name .. '-' .. realm);
+	else
+		interrupter = SexyInterrupter:GetInterrupter(name .. '-' .. GetRealmName());   -- Spieler deiner Welt: UnitName liefert keine Welt
 	end
 
 	return interrupter or SexyInterrupter:GetInterrupter(name), true, name, realm;
@@ -273,13 +310,43 @@ function SexyInterrupter:UpdateOwnInterrupter()
 		if other ~= interrupter then
 			local otherBase = (other.name or other.fullname or ""):match("^([^%-]+)");
 
-			if otherBase == name then
+			-- Nur Dubletten derselben Welt: ein gleichnamiger Charakter auf einer anderen Welt (z. B. dein zweiter Charakter) ist ein anderer Spieler
+			-- und darf weder entfernt noch mit dessen Fähigkeiten (Kick eines Schurken) in diesen Eintrag gemischt werden.
+			local otherRealm = other.realm or (other.fullname and other.fullname:match("^[^%-]+%-(.+)$")) or "";
+			local sameRealm = otherRealm == "" or otherRealm:gsub("%s", "") == GetRealmName():gsub("%s", "");
+
+			if otherBase == name and sameRealm then
 				for spellId, ability in pairs(other.abilities or {}) do
 					interrupter.abilities = interrupter.abilities or {};
 					interrupter.abilities[spellId] = interrupter.abilities[spellId] or ability;
 				end
 
 				tremove(SI_Globals.interrupters, i);
+			end
+		end
+	end
+
+	-- Eigene Fähigkeiten, die der Charakter gar nicht kennt, weg (z. B. der Kick eines Schurken, der früher in den Eintrag eines gleichnamigen
+	-- Charakters gemischt wurde): sonst bleibt eine nie benutzte Zeile "bereit" stehen und die Rotation zeigt den falschen Kick.
+	if IsSpellKnown and interrupter.abilities then
+		local function Known(id) return IsSpellKnown(id) or IsSpellKnown(id, true); end
+
+		for spellId in pairs(interrupter.abilities) do
+			local keep = Known(spellId);
+
+			if not keep and self.spellFamily then
+				local family = self.spellFamily[spellId] or spellId;
+
+				for other, fam in pairs(self.spellFamily) do
+					if fam == family and Known(other) then
+						keep = true;
+						break;
+					end
+				end
+			end
+
+			if not keep then
+				interrupter.abilities[spellId] = nil;
 			end
 		end
 	end

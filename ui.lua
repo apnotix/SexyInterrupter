@@ -862,7 +862,8 @@ function SexyInterrupter:CreateUi()
 	end
 	-- Frame: Anchor
 	local f = CreateFrame("Frame", "SexyInterrupterAnchor", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil);
-	f:SetFrameStrata("HIGH");   -- über den Einheiten- und Aktionsleisten anderer Addons (MEDIUM, z. B. Daylight UI)
+	f:SetFrameStrata("MEDIUM");   -- wie Daylight UI auf MEDIUM, aber mit hohem Frame-Level darüber (sonst läge es hinter dessen Einheiten- und Aktionsleisten)
+	f:SetFrameLevel(100);
 
     -- The old options panel allowed any width (-9999..9999); the Edit Mode
     -- slider only covers 100-400, so bring stored values into that range once.
@@ -1763,7 +1764,7 @@ function SexyInterrupter:UpdateFrames()
 
 					StyleOutlined(subchild.text, SexyInterrupter:RowFont());
 					StyleOutlined(subchild.cooldownText, SexyInterrupter:RowFont())
-					local iconSize = math.max(12, math.min(20, self.db.profile.ui.bars.barheight - 8));
+					local iconSize = math.max(10, math.min(16, self.db.profile.ui.bars.barheight - 12))   -- Symbole kleiner als die Leiste, mittig (Rand und Abstand bleiben);
 					subchild.classicon:SetSize(iconSize, iconSize);
 					subchild.abilityicon:SetSize(iconSize, iconSize);
 					subchild.offlineicon:SetSize(iconSize, iconSize);
@@ -1867,10 +1868,10 @@ function SexyInterrupter:UpdateUI(rows)
 			-- siehe UpdateInterrupterStatus().
 			f.highlightBG = f:CreateTexture(nil, "ARTWORK");
 			f.highlightBG:SetAllPoints(f);
-			f.highlightBG:SetColorTexture(1, 0.82, 0, 0.25);
+			f.highlightBG:SetColorTexture(1, 1, 1, 0.12);   -- eigene Zeile: heller Schimmer statt Gold, sonst wirkt die Leiste eines weißen Priesters gelb
 			f.highlightBG:Hide();
 
-			local iconSize = math.max(12, math.min(20, self.db.profile.ui.bars.barheight - 8));
+			local iconSize = math.max(10, math.min(16, self.db.profile.ui.bars.barheight - 12))   -- Symbole kleiner als die Leiste, mittig (Rand und Abstand bleiben);
 			f.classicon = f:CreateTexture(nil, "OVERLAY");
 			f.classicon:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES");
 			f.classicon:SetPoint("LEFT", "SexyInterrupterStatusBar" .. cx, "LEFT", 8, 0);

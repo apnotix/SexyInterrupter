@@ -1,4 +1,11 @@
-- The interrupter list and the enemy marks lie on the frame strata HIGH, the "Interrupt now" card on DIALOG, so they are no longer hidden behind the unit and group frames of other addons (Daylight UI).
+- The role icon and the spell icon in the rows are smaller (bar height minus 12 px, 10 to 16 px; before bar height minus 8, 12 to 20 px) and vertically centered in the bar.
+- `/si debug` also prints blocked actions ("Interface action failed because of an AddOn") with addon and function name, to find which call the game blocks in combat.
+- The highlight of your own row is a light shimmer (white, 12 %) instead of gold (25 %); the gold tinted the bar of white classes (priest) yellow. Still switchable ("Highlight own row").
+- Players are identified by their full name (name and realm) now, shown is still only the first name: players with the same name on different realms (e.g. your second character) stay separate. Looking up by first name alone takes the player of your own realm if the name exists more than once.
+- Fix: your own entry drops kicks your character does not know (e.g. the rogue's Kick that an earlier version merged into the entry of a same-named priest). Before, such a row stayed "ready" forever next to the real kick and the rotation showed the wrong one.
+- Fix: a character with the same name on another realm (e.g. your second character) is a different player now: the own entry no longer removes it or takes over its learned kicks. Before, the priest showed the rogue's Kick, and both characters fought over one row.
+- New diagnostic `/si roster`: lists all stored entries (name, class, role, active, can interrupt, learned spells) and the rows shown in the window, to find stale entries after a character switch.
+- The interrupter list and the enemy marks lie on the frame strata MEDIUM like Daylight UI (frame level 100, above its unit frames), the "Interrupt now" card on DIALOG, so they are no longer hidden behind the unit and group frames of other addons (Daylight UI).
 - First-time setup (SexyEditMode, `/sem setup SexyInterrupter`; opens once after the update): switch the interrupter list, the "Interrupt now" card, the enemy marks, sound, speech, "show in combat only" and "ignore healers" on or off, each window on a tile with its preview inside (dimmed when off). Needs the new SexyEditMode.
 - The badge in the title band ("2 ready", "N active") uses the shared badge look of SexyEditMode (`lib.Style:Badge`).
 - Badges and pills (also the badge in the title band) have a light black 1 px outline.

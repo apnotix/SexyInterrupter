@@ -644,6 +644,27 @@ function SexyInterrupter:InitOptions()
             else
                 DEFAULT_CHAT_FRAME:AddMessage("SexyInterrupter: Gegner-Marker-Fenster ist deaktiviert.", 1, 0.5, 0);
             end
+        elseif msg == 'roster' then
+            -- Diagnose: alle gespeicherten Einträge (SI_Globals.interrupters) und die Zeilen, die daraus entstehen
+            local say = function(t) DEFAULT_CHAT_FRAME:AddMessage("SexyInterrupter: " .. t, 1, 0.5, 0); end
+            local solo = not IsInGroup() and not IsInRaid() and not IsPartyLFG();
+            say(string.format("Ich: %s-%s (%s), solo=%s, Einträge: %d", UnitName("player"), GetRealmName(), select(2, UnitClass("player")), tostring(solo), #SI_Globals.interrupters));
+
+            for i, v in ipairs(SI_Globals.interrupters) do
+                local ab = {};
+
+                for id in pairs(v.abilities or {}) do ab[#ab + 1] = tostring(id); end
+
+                say(string.format("%d: %s (%s, %s) aktiv=%s kann=%s Fähigkeiten=%s", i, tostring(v.fullname or v.name), tostring(v.classEN), tostring(v.role),
+                    tostring(v.active), tostring(v.canInterrupt), #ab > 0 and table.concat(ab, ",") or "keine"));
+            end
+
+            local rows = SexyInterrupter:GetCurrentInterrupters();
+            say("Zeilen im Fenster: " .. #rows);
+
+            for i, r in ipairs(rows) do
+                say(string.format("  %d: %s, Zauber %s%s", i, tostring(r.interrupter and (r.interrupter.fullname or r.interrupter.name)), tostring(r.spellId), r.assumed and " (angenommen)" or ""));
+            end
         elseif msg == 'kick' then
             SexyInterrupter:MarkOwnInterrupt();
         elseif msg == 'important' or msg:sub(1, 10) == 'important ' then

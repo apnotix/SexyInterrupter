@@ -41,6 +41,19 @@ local function PetOwnerUnit(unit)
 	return nil;
 end
 
+-- /si debug: wenn das Spiel eine Aktion eines Addons blockt ("Interface action failed because of an AddOn"), steht im Chat, welches Addon und
+-- welche Funktion es war (die Meldung selbst nennt beides nicht)
+do
+	local blocked = CreateFrame("Frame");
+	blocked:RegisterEvent("ADDON_ACTION_BLOCKED");
+	blocked:RegisterEvent("ADDON_ACTION_FORBIDDEN");
+	blocked:SetScript("OnEvent", function(_, event, addon, func)
+		if SexyInterrupter.debug then
+			DEFAULT_CHAT_FRAME:AddMessage("SI debug: " .. event .. ": Addon " .. tostring(addon) .. ", Funktion " .. tostring(func) .. ", Kampf " .. tostring(InCombatLockdown()), 1, 0.3, 0.3);
+		end
+	end);
+end
+
 function SexyInterrupter:GROUP_ROSTER_UPDATE()
 	-- Reset everyone first, then re-establish the local player unconditionally
 	-- (UpdateOwnInterrupter recomputes canInterrupt for real, including
