@@ -5,6 +5,14 @@ if not (SEM and SEM.RegisterNews) then return end
 
 SEM:RegisterNews("SexyInterrupter", {
 	color = { 0.78, 0.48, 1 },
+	{ v = "3.0.57",
+		{ "Gleichnamige Charaktere", "Spieler werden über ihren vollen Namen erkannt. Ein Charakter mit demselben Namen auf einer anderen Welt, etwa dein zweiter, wird nicht mehr mit dem ersten vermischt; fremde Kicks, die dein Charakter nicht kennt, verschwinden aus deinem Eintrag.",
+		  "Characters with the same name", "Players are identified by their full name. A character with the same name on another realm, like your second one, is no longer mixed up with the first; kicks your character does not know disappear from your entry." },
+		{ "Eigene Zeile und Icons", "Die Hervorhebung deiner Zeile ist ein heller Schimmer statt Gold, damit die Leiste eines weißen Priesters nicht gelb wirkt. Rollen- und Zauber-Symbol sind kleiner und mittig.",
+		  "Your row and icons", "The highlight of your row is a light shimmer instead of gold, so the bar of a white priest does not look yellow. Role and spell icon are smaller and centered." },
+		{ "Nicht mehr verdeckt", "Liste und Gegner-Markierungen liegen auf MEDIUM mit hohem Frame-Level, die Karte Jetzt unterbrechen auf DIALOG; sie liegen nicht mehr hinter Gruppenrahmen. Neu: /si roster zeigt die gespeicherten Einträge.",
+		  "No longer covered", "The list and the enemy marks lie on MEDIUM with a high frame level, the Interrupt now card on DIALOG, so they are no longer behind group frames. New: /si roster shows the stored entries." },
+	},
 	{ v = "3.0.55",
 		{ "Ersteinrichtung", "Beim ersten Start öffnet sich ein Fenster: je eine Kachel für die Interrupter-Liste, die Karte „Jetzt unterbrechen“ und die Gegner-Markierungen mit Vorschau (ein/aus), dazu Ton, Sprachausgabe, „Nur im Kampf zeigen“ und „Heiler ignorieren“. Mit /sem setup SexyInterrupter öffnest du es wieder.",
 		  "First-time setup", "At the first start a window opens: one tile each for the interrupter list, the \"Interrupt now\" card and the enemy marks with a preview (on/off), plus sound, speech, \"show in combat only\" and \"ignore healers\". /sem setup SexyInterrupter opens it again." },

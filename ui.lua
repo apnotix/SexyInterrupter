@@ -1830,7 +1830,7 @@ function SexyInterrupter:UpdateUI(rows)
 			f:SetOrientation("HORIZONTAL")
 			f:SetStatusBarTexture(SexyInterrupter:BarTexture());
 			f:SetStatusBarColor(self.db.profile.ui.bars.barcolor.r, self.db.profile.ui.bars.barcolor.g, self.db.profile.ui.bars.barcolor.b, self.db.profile.ui.bars.barcolor.a)
-			f:SetFrameLevel(3)
+			f:SetFrameLevel(_G["SexyInterrupterRow" .. cx]:GetFrameLevel() + 1)   -- relativ zur Zeile: das Fenster liegt auf einem hohen Level, ein fester Wert (3) läge dahinter
 			f:SetMinMaxValues(0, 100)
 			f:SetValue(100)
 			if SEM.ShineBar then SEM:ShineBar(f, { radius = 5, surround = CARD, texture = false, gloss = false }) end   -- runde Ecken; die Textur kommt aus den Einstellungen
@@ -2070,7 +2070,7 @@ function SexyInterrupter:UpdateRowClick(rowParent, interrupter)
 		click:SetHighlightTexture("Interface/Buttons/WHITE8X8");
 		click:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12);
 		-- Unter dem Fähigkeiten-Icon-Hitbox (Tooltip), aber über der Leiste.
-		click:SetFrameLevel(3);
+		click:SetFrameLevel(rowParent:GetFrameLevel() + 1);   -- relativ zur Zeile (siehe Leiste)
 		click:RegisterForClicks("AnyDown", "AnyUp");
 		click:SetAttribute("type", "target");
 		click:SetAttribute("type1", "target");

@@ -1,3 +1,4 @@
+- Fix: after the window moved to frame level 100 the bars and the click buttons (fixed level 3) lay behind the window and the rows looked empty. Their level is relative to the row now.
 - The role icon and the spell icon in the rows are smaller (bar height minus 12 px, 10 to 16 px; before bar height minus 8, 12 to 20 px) and vertically centered in the bar.
 - `/si debug` also prints blocked actions ("Interface action failed because of an AddOn") with addon and function name, to find which call the game blocks in combat.
 - The highlight of your own row is a light shimmer (white, 12 %) instead of gold (25 %); the gold tinted the bar of white classes (priest) yellow. Still switchable ("Highlight own row").
