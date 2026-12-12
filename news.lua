@@ -5,6 +5,12 @@ if not (SEM and SEM.RegisterNews) then return end
 
 SEM:RegisterNews("SexyInterrupter", {
 	color = { 0.78, 0.48, 1 },
+	{ v = "3.0.58",
+		{ "Falscher Kick entfernt", "Jeder Kick kennt seine Klasse: ein Eintrag mit dem Kick einer anderen Klasse (etwa ein Priester mit Erdschock aus einer alten Vermischung) verliert ihn. Die zweite gleichnamige Zeile verschwindet damit.",
+		  "Wrong kick removed", "Every kick knows its class: an entry with the kick of another class (for example a priest with Earth Shock left over from an old mix-up) loses it. The second row of the same name disappears with it." },
+		{ "Kampf", "Die Größe der Leisten wird nur noch außerhalb des Kampfs geändert, denn der Klick-Knopf daran ist gesichert. Das verhindert die Fehlermeldung zu SetSize.",
+		  "Combat", "The size of the bars is only changed out of combat because the click button on it is secure. This prevents the error message about SetSize." },
+	},
 	{ v = "3.0.57",
 		{ "Gleichnamige Charaktere", "Spieler werden über ihren vollen Namen erkannt. Ein Charakter mit demselben Namen auf einer anderen Welt, etwa dein zweiter, wird nicht mehr mit dem ersten vermischt; fremde Kicks, die dein Charakter nicht kennt, verschwinden aus deinem Eintrag.",
 		  "Characters with the same name", "Players are identified by their full name. A character with the same name on another realm, like your second one, is no longer mixed up with the first; kicks your character does not know disappear from your entry." },
