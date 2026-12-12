@@ -85,6 +85,30 @@ for _, family in ipairs({
     end
 end
 
+-- Welche Klasse einen Interrupt überhaupt hat: ein Eintrag mit dem Kick einer anderen Klasse (z. B. der Priester mit Erdschock, aus einer alten
+-- Vermischung gleichnamiger Charaktere) wird bereinigt (GetCurrentInterrupters)
+SI.spellClass = {};
+
+for class, spells in pairs({
+    ROGUE = { 1766, 1767, 1768, 1769, 38768 },
+    MAGE = { 2139 },
+    WARRIOR = { 6552, 6554, 72, 1671, 1672 },
+    PRIEST = { 15487 },
+    PALADIN = { 31935, 96231, 115750 },
+    DEATHKNIGHT = { 47528, 47476 },
+    SHAMAN = { 57994, 8042, 8044, 8045, 8046, 10412, 10413, 10414, 25454, 49230, 49231 },
+    DRUID = { 78675, 106839 },
+    WARLOCK = { 119910, 119911, 132409, 171138, 19244, 19647 },
+    MONK = { 116705 },
+    HUNTER = { 147362 },
+    DEMONHUNTER = { 183752 },
+    EVOKER = { 351338 },
+}) do
+    for _, spellId in ipairs(spells) do
+        SI.spellClass[spellId] = class;
+    end
+end
+
 -- Schamanen-Schocks (Classic/Forever) teilen sich einen gemeinsamen Cooldown:
 -- ein Frost- oder Flammenschock legt auch Erdschock (den Interrupt) lahm. Ein
 -- Cast dieser Zauber zählt daher als Nutzung von Erdschock (Rang 1) - ohne

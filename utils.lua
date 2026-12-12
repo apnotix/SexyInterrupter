@@ -445,6 +445,15 @@ function SexyInterrupter:GetCurrentInterrupters()
 				local byFamily = {};
 
 				for spellId, ability in pairs(interrupter.abilities) do
+					-- Kick einer anderen Klasse (z. B. Erdschock beim Priester): gehört nicht zu diesem Spieler, weg
+					local owner = self.spellClass and self.spellClass[spellId];
+
+					if owner and interrupter.classEN and owner ~= strupper(interrupter.classEN) then
+						interrupter.abilities[spellId] = nil;
+					end
+				end
+
+				for spellId, ability in pairs(interrupter.abilities) do
 					hasAbilities = true;
 
 					-- Normalize an expired cooldown to 0 so it sorts as "ready"

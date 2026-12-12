@@ -1752,7 +1752,10 @@ function SexyInterrupter:UpdateFrames()
 		if child:GetName() and string.find(child:GetName(), "SexyInterrupterRow") then
 			for _, subchild in ipairs({ child:GetChildren() }) do
 				if subchild:GetName() and string.find(subchild:GetName(), "SexyInterrupterStatusBar") then
-					subchild:SetSize(self.db.profile.ui.window.width - 12, self.db.profile.ui.bars.barheight)
+					-- Der Klick-Knopf (secure) ist an der Leiste verankert: ihre Größe ist im Kampf gesperrt
+					if not InCombatLockdown() then
+						subchild:SetSize(self.db.profile.ui.window.width - 12, self.db.profile.ui.bars.barheight)
+					end
 					subchild:SetStatusBarTexture(SexyInterrupter:BarTexture());
 					subchild:SetStatusBarColor(self.db.profile.ui.bars.barcolor.r, self.db.profile.ui.bars.barcolor.g, self.db.profile.ui.bars.barcolor.b, self.db.profile.ui.bars.barcolor.a);
 

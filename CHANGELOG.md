@@ -1,4 +1,6 @@
 - Fix: after the window moved to frame level 100 the bars and the click buttons (fixed level 3) lay behind the window and the rows looked empty. Their level is relative to the row now.
+- Fix: a player row with the kick of another class (e.g. a priest with the shaman's Earth Shock, left over from an old mix-up of characters with the same name) is cleaned up: every kick knows its class (`SI.spellClass`) and is dropped from entries of other classes, so the second "Apnotix" row of the priest is gone
+- Fix: "ADDON_ACTION_BLOCKED ... SetSize()" on the status bars at the start of a fight: the secure click button is anchored to the bar, so its size is only set outside of combat now
 - The role icon and the spell icon in the rows are smaller (bar height minus 12 px, 10 to 16 px; before bar height minus 8, 12 to 20 px) and vertically centered in the bar.
 - `/si debug` also prints blocked actions ("Interface action failed because of an AddOn") with addon and function name, to find which call the game blocks in combat.
 - The highlight of your own row is a light shimmer (white, 12 %) instead of gold (25 %); the gold tinted the bar of white classes (priest) yellow. Still switchable ("Highlight own row").
