@@ -961,6 +961,16 @@ function SexyInterrupter:CreateUi()
 		addon = "SexyInterrupter", group = "si", groupName = "SexyInterrupter",
 		description = (GetLocale() == "deDE" and "Liste der Interrupter deiner Gruppe mit Abklingzeit und Reihenfolge." or "Your group's interrupters with cooldown and order."),
 		db = self.db.profile.ui.editModeAnchorDB,
+		-- Ein/Aus-Schalter oben rechts im Einstellungsfenster: aus = Liste ausgeblendet und nicht mehr gezeichnet (die Daten der Gruppe laufen weiter)
+		power = {
+			get = function() return not self.db.profile.ui.editModeAnchorDB.hidden; end,
+			set = function(v)
+				self.db.profile.ui.editModeAnchorDB.hidden = (not v) and true or nil;
+				if v then self:UpdateInterrupterStatus(); end
+			end,
+			tip = (GetLocale() == "deDE") and "Aus: die Liste ist ganz abgeschaltet und wird nicht gezeichnet. Der Abgleich mit der Gruppe läuft weiter."
+				or "Off: the list is switched off completely and not drawn. The sync with your group keeps running.",
+		},
 		sample = SexyInterrupterSamples and SexyInterrupterSamples.list,   -- Vorschau im Einstellungsfenster: eigenes Fenster mit eigener Logik (samples.lua)
 		settings = SexyInterrupter.MarkBehavior(self:AnchorSettings(), {
 			L["Ignore healers"], L["Fixed rotation order"], L["Show in combat only"], L["Active when solo"], L["Grow direction"] or "Grow direction",
@@ -973,6 +983,16 @@ function SexyInterrupter:CreateUi()
 		addon = "SexyInterrupter", group = "si", groupName = "SexyInterrupter",
 		description = (GetLocale() == "deDE" and "Karte, die dir sagt, wann du unterbrechen sollst, mit Zauber, Zauberbalken, Ton und Sprachausgabe." or "Card that tells you when to interrupt, with spell, cast bar, sound and speech."),
 		db = self.db.profile.ui.editModeMessageDB,
+		-- Ein/Aus-Schalter oben rechts im Einstellungsfenster: aus = keine Karte mehr (gleiche Option wie "Meldung anzeigen")
+		power = {
+			get = function() return self.db.profile.notification.message and true or false; end,
+			set = function(v)
+				self.db.profile.notification.message = v and true or false;
+				if not v and c.HideAlert then c:HideAlert(); end
+			end,
+			tip = (GetLocale() == "deDE") and "Aus: die Karte wird nicht mehr angezeigt. Ton, Sprache und Blitz haben eigene Schalter."
+				or "Off: the card is no longer shown. Sound, speech and flash have their own switches.",
+		},
 		sample = SexyInterrupterSamples and SexyInterrupterSamples.card,   -- Vorschau im Einstellungsfenster: eigenes Fenster mit eigener Logik (samples.lua)
 		settings = SexyInterrupter.MarkBehavior(self:MessageSettings(), {
 			L["Show message"], L["Flash display"], L["Flash color"], L["Test flash"], L["Play sound"], L["Only report healing spells"], L["Sound and speech even if the spell kind is unknown"], L["Also report casts of other nearby enemies"], L["Pause between hints when solo (seconds)"], L["Ignore casts shorter than (seconds)"], L["Sound file"], L["Show chat message"], L["Ouput channel"],
@@ -2100,6 +2120,11 @@ end
 
 function SexyInterrupter:UpdateInterrupterStatus(rows, editing)
 	rows = rows or SexyInterrupter:GetCurrentInterrupters();
+
+	-- Liste abgeschaltet (Schalter im Einstellungsfenster): nichts zeichnen; die Reihenfolge (sortpos) ist oben schon berechnet
+	if not editing and not SexyInterrupter:IsEditingUi() and SexyInterrupter.db.profile.ui.editModeAnchorDB.hidden then
+		return;
+	end
 
 	-- Event handlers (new ability learned, incoming interrupt, ...) call this
 	-- directly with possibly MORE rows than frames exist yet - the frames are

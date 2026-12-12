@@ -5,6 +5,10 @@ if not (SEM and SEM.RegisterNews) then return end
 
 SEM:RegisterNews("SexyInterrupter", {
 	color = { 0.78, 0.48, 1 },
+	{ v = "3.0.59",
+		{ "Ein/Aus je Fenster", "Oben rechts neben dem Titel im Einstellungsfenster (/sem) hat jedes Fenster einen Ein/Aus-Schalter: Interrupter-Liste, Karte Jetzt unterbrechen und Gegner-Markierungen. Aus heißt ganz abgeschaltet: nichts wird gezeichnet oder gesucht.",
+		  "On/off per window", "Top right next to the title in the settings window (/sem) every window has an on/off switch: interrupter list, Interrupt now card and enemy marks. Off means switched off completely: nothing is drawn or searched." },
+	},
 	{ v = "3.0.58",
 		{ "Falscher Kick entfernt", "Jeder Kick kennt seine Klasse: ein Eintrag mit dem Kick einer anderen Klasse (etwa ein Priester mit Erdschock aus einer alten Vermischung) verliert ihn. Die zweite gleichnamige Zeile verschwindet damit.",
 		  "Wrong kick removed", "Every kick knows its class: an entry with the kick of another class (for example a priest with Earth Shock left over from an old mix-up) loses it. The second row of the same name disappears with it." },

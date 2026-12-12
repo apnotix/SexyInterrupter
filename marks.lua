@@ -1306,6 +1306,13 @@ function SexyInterrupter:CreateMarkFrame(helpers)
 			description = (GetLocale() == "deDE" and "Gegner mit Raid-Symbol samt Lebens- und Zauberbalken; ein Klick wählt das Ziel." or "Enemies with a raid marker, with health and cast bars; a click targets them."),
 			db = db,
 			settings = settings,
+			-- Ein/Aus-Schalter oben rechts im Einstellungsfenster: aus = keine Suche nach markierten Gegnern, nichts gezeichnet
+			power = {
+				get = function() return P().enabled and true or false; end,
+				set = function(v) P().enabled = v and true or false; SexyInterrupter:UpdateMarkFrame(); end,
+				tip = (GetLocale() == "deDE") and "Aus: das Fenster ist ganz abgeschaltet und sucht keine markierten Gegner."
+					or "Off: the window is switched off completely and does not look for marked enemies.",
+			},
 			sample = SexyInterrupterSamples and SexyInterrupterSamples.marks,   -- Vorschau im Einstellungsfenster: eigenes Fenster mit eigener Logik (samples.lua)
 			visibility = false, -- das Fenster steuert seine Transparenz selbst
 		});
