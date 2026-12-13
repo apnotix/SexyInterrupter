@@ -323,7 +323,7 @@ function S.list(host, c)
 	local gap = RowGap();
 	local H = c.top + n * (h + gap) - gap + 6;
 	w:SetSize(W, H);
-	w:SetBadge(ui.window.showBadge ~= false and string.format(L["%d ready"], 2) or "");
+	w:SetBadge(ui.window.showBadge ~= false and string.format(L["%d ready"], 2) or "", "ok");
 	Tick(c);
 
 	local head = hide and 6 or Look.HEAD;

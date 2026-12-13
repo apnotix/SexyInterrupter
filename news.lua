@@ -5,6 +5,12 @@ if not (SEM and SEM.RegisterNews) then return end
 
 SEM:RegisterNews("SexyInterrupter", {
 	color = { 0.78, 0.48, 1 },
+	{ v = "3.0.60",
+		{ "Kick erst ab der richtigen Stufe", "Ein Krieger unter Stufe 38 zeigt kein Pummel mehr: ein Kick zählt nur, wenn das Spiel ihn als gelernt meldet und deine Stufe zur Lernstufe reicht. Deine eigene Zeile zeigt den Kick, den du wirklich hast.",
+		  "Kick only at the right level", "A warrior below level 38 no longer shows Pummel: a kick only counts if the game reports it as learned and your level reaches its learn level. Your own row shows the kick you really have." },
+		{ "Badge „bereit“ grün", "Das Badge „N bereit“ im Kopf der Liste ist grün statt bernstein. Im Theme Stars hat es einen feinen Rand in seiner Farbe.",
+		  "\"Ready\" badge green", "The \"N ready\" badge in the head of the list is green instead of amber. In the Stars theme it has a fine border in its colour." },
+	},
 	{ v = "3.0.59",
 		{ "Ein/Aus je Fenster", "Oben rechts neben dem Titel im Einstellungsfenster (/sem) hat jedes Fenster einen Ein/Aus-Schalter: Interrupter-Liste, Karte Jetzt unterbrechen und Gegner-Markierungen. Aus heißt ganz abgeschaltet: nichts wird gezeichnet oder gesucht.",
 		  "On/off per window", "Top right next to the title in the settings window (/sem) every window has an on/off switch: interrupter list, Interrupt now card and enemy marks. Off means switched off completely: nothing is drawn or searched." },
