@@ -133,13 +133,36 @@ function SexyInterrupter:PlayerKnowsAnyInterruptSpell()
 	end
 
 	for _, spellId in pairs(self.interruptSpells) do
-		-- zweiter Parameter: auch im Pet-Zauberbuch suchen (Spell Lock).
-		if IsSpellKnown(spellId) or IsSpellKnown(spellId, true) then
+		if self:KnowsSpell(spellId) then
 			return true;
 		end
 	end
 
 	return false;
+end
+
+-- Hat der Spieler diesen Zauber wirklich gelernt? IsSpellKnown allein meldete auf Forever offenbar auch Kicks, die er laut Stufe noch gar nicht
+-- haben kann (z. B. Pummel beim Krieger unter Stufe 38): darum zusätzlich die Stufe, ab der der Zauber gelernt wird. Auch im Pet-Zauberbuch.
+function SexyInterrupter:KnowsSpell(spellId)
+	if not IsSpellKnown then
+		return true;
+	end
+
+	if not (IsSpellKnown(spellId) or IsSpellKnown(spellId, true)) then
+		return false;
+	end
+
+	local fn = GetSpellLevelLearned or (C_Spell and C_Spell.GetSpellLevelLearned);
+
+	if fn then
+		local ok, level = pcall(fn, spellId);
+
+		if ok and type(level) == "number" and not (issecretvalue and issecretvalue(level)) and level > UnitLevel("player") then
+			return false;
+		end
+	end
+
+	return true;
 end
 
 -- Static "could this class+role ever interrupt" guess. Tolerates unknown
@@ -329,7 +352,7 @@ function SexyInterrupter:UpdateOwnInterrupter()
 	-- Eigene Fähigkeiten, die der Charakter gar nicht kennt, weg (z. B. der Kick eines Schurken, der früher in den Eintrag eines gleichnamigen
 	-- Charakters gemischt wurde): sonst bleibt eine nie benutzte Zeile "bereit" stehen und die Rotation zeigt den falschen Kick.
 	if IsSpellKnown and interrupter.abilities then
-		local function Known(id) return IsSpellKnown(id) or IsSpellKnown(id, true); end
+		local function Known(id) return SexyInterrupter:KnowsSpell(id); end
 
 		for spellId in pairs(interrupter.abilities) do
 			local keep = Known(spellId);
@@ -484,10 +507,17 @@ function SexyInterrupter:GetCurrentInterrupters()
 				-- Noch kein Kick gesehen: das Symbol kommt aus der Klasse (assumed), der Cooldown ist unbekannt (bereit)
 				local assumed = interrupter.classEN and self.defaultInterrupt and self.defaultInterrupt[strlower(interrupter.classEN)];
 
+				-- Der eigene Eintrag zeigt den Kick, den du wirklich gelernt hast (nicht den typischen der Klasse)
+				local ownKick = interrupter.fullname == ownFullname and self:OwnKickSpell() or nil;
+
+				if ownKick then
+					assumed = ownKick;
+				end
+
 				tinsert(rows, {
 					interrupter = interrupter,
 					spellId = assumed or nil,
-					assumed = assumed and true or nil,
+					assumed = (assumed and not ownKick) and true or nil,   -- dein eigener Kick ist echt, nur die Schätzung für andere ist gedämpft
 					cooldown = interrupter.cooldown or 0,
 					readyTime = interrupter.readyTime or 0,
 				});
@@ -1373,7 +1403,7 @@ function SexyInterrupter:OwnKickSpell()
 
 		if IsSpellKnown then
 			for _, spellId in pairs(self.interruptSpells) do
-				if IsSpellKnown(spellId) or IsSpellKnown(spellId, true) then
+				if self:KnowsSpell(spellId) then
 					self.ownKick = spellId;
 					break;
 				end

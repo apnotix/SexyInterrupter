@@ -284,14 +284,16 @@ local function CreateBand(frame, title, bandColor, titleColor)
 	badgeText:SetTextColor(0.78, 0.73, 0.64);
 	if SexyEditModeUI.Style.Badge then SexyEditModeUI.Style:Badge(badgeBg, badgeText) end;
 
-	function frame:SetBadge(text)
-		self.badgeValue = text;
+	-- tone ("ok", "warn", "grey"): Farbton des Badges nach Zustand, ohne Angabe "warn"
+	function frame:SetBadge(text, tone)
+		self.badgeValue, self.badgeTone = text, tone;
 		local show = text ~= nil and text ~= "" and not self.headerHidden;
 
 		badgeBg:SetShown(show);
 		badgeText:SetShown(show);
 
 		if show then
+			if SexyEditModeUI.Style.Badge then SexyEditModeUI.Style:Badge(badgeBg, badgeText, tone or "warn"); end;
 			badgeText:SetText(text);
 			badgeBg:SetWidth(badgeText:GetStringWidth() + 18);
 		end
@@ -304,7 +306,7 @@ local function CreateBand(frame, title, bandColor, titleColor)
 		self.headerHidden = not show;
 		band:SetShown(show);
 		self.title:SetShown(show);
-		self:SetBadge(self.badgeValue);
+		self:SetBadge(self.badgeValue, self.badgeTone);
 	end
 end
 
@@ -2244,7 +2246,7 @@ function SexyInterrupter:UpdateInterrupterStatus(rows, editing)
 					row.abilityicon:SetTexture(texture);
 					row.abilityicon:SetTexCoord(0.08, 0.92, 0.08, 0.92);
 					-- aus der Klasse abgeleitet, noch nicht gesehen: etwas gedaempft
-					row.abilityicon:SetAlpha(dataRow.assumed and 0.55 or 1);
+					row.abilityicon:SetAlpha(dataRow.assumed and 0.8 or 1);
 					row.abilityicon:Show(); row.abilityborder:Show();
 					row.abilityiconHitbox.spellId = dataRow.spellId;
 					row.abilityiconHitbox:Show();
@@ -2335,7 +2337,7 @@ function SexyInterrupter:UpdateInterrupterStatus(rows, editing)
 	end
 
 	-- Badge im Titelband: Anzahl der bereiten Unterbrechungen
-	SexyInterrupterAnchor:SetBadge((readyCount > 0 and self.db.profile.ui.window.showBadge ~= false) and string.format(L["%d ready"], readyCount) or "");
+	SexyInterrupterAnchor:SetBadge((readyCount > 0 and self.db.profile.ui.window.showBadge ~= false) and string.format(L["%d ready"], readyCount) or "", "ok");
 end
 
 -- Runs as the anchor frame's OnUpdate script (self = the frame). Throttled:
