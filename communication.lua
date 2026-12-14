@@ -92,7 +92,7 @@ function SexyInterrupter:SendUserInformation(player, realm, target)
     infos.role = SexyInterrupter:GetSpecializationRoleCompat();
 
     if infos.role == nil then        
-        infos.role = UnitGroupRolesAssigned("player");
+        infos.role = SexyInterrupter:PlainRole(UnitGroupRolesAssigned("player")) or 'NONE';
     end
 
     local talents = '';

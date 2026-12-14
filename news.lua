@@ -6,6 +6,8 @@ if not (SEM and SEM.RegisterNews) then return end
 SEM:RegisterNews("SexyInterrupter", {
 	color = { 0.78, 0.48, 1 },
 	{ v = "3.0.60",
+		{ "Fehler bei geheimer Rolle", "Meldet das Spiel die Rolle als geheimen Wert, gab es den Fehler „boolean test on a secret boolean value“. Die Rolle gilt dann als unbekannt, statt einen Fehler auszulösen.",
+		  "Error with a secret role", "If the game reports the role as a secret value, there was the error \"boolean test on a secret boolean value\". The role is treated as unknown instead of raising an error." },
 		{ "Kick erst ab der richtigen Stufe", "Ein Krieger unter Stufe 38 zeigt kein Pummel mehr: ein Kick zählt nur, wenn das Spiel ihn als gelernt meldet und deine Stufe zur Lernstufe reicht. Deine eigene Zeile zeigt den Kick, den du wirklich hast.",
 		  "Kick only at the right level", "A warrior below level 38 no longer shows Pummel: a kick only counts if the game reports it as learned and your level reaches its learn level. Your own row shows the kick you really have." },
 		{ "Badge „bereit“ grün", "Das Badge „N bereit“ im Kopf der Liste ist grün statt bernstein. Im Theme Stars hat es einen feinen Rand in seiner Farbe.",

@@ -387,7 +387,7 @@ function SexyInterrupter:PLAYER_SPECIALIZATION_CHANGED(...)
 		end
 
 		if interrupter.role == nil then
-			interrupter.role = UnitGroupRolesAssigned(unitTarget);
+			interrupter.role = SexyInterrupter:PlainRole(UnitGroupRolesAssigned(unitTarget)) or 'NONE';
 		end
 
 		if interrupter.classEN and interrupter.role ~= 'NONE' then

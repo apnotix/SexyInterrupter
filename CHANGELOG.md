@@ -1,3 +1,4 @@
+- Fix: "attempt to perform boolean test on a secret boolean value" (utils.lua) when a role comes back as a secret value from the game: the role is treated as unknown ('NONE') instead of erroring, in the own entry, the role change, the info sent to the group and the roster scan
 - The kick icon in the rows is less pale: your own (real) kick is drawn fully opaque, the guess from the class for other players at 80 % instead of 55 %
 - Fix: a low-level warrior no longer shows Pummel (or another kick he cannot have yet): a kick only counts as known if the game reports it as learned and its learn level is not above your level. Your own row shows the kick you really have instead of the class's typical one
 - The "N ready" badge of the list is green now (tone "ok") instead of amber; the badge tone follows the state (needs SexyEditMode 1.0.10 for the Stars look: a tinted label with a fine border)
