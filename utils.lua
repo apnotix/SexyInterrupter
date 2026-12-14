@@ -55,9 +55,19 @@ end
 -- throws immediately, so the pre-existing "if not interrupter.role then
 -- fall back to UnitGroupRolesAssigned" never even got a chance to run.
 -- Guard the calls so that fallback actually triggers instead of erroring.
+-- Rollen koennen als "secret value" kommen (dann scheitert jeder Vergleich mit
+-- "boolean test on a secret boolean value"): als unbekannt (nil) behandeln.
+function SexyInterrupter:PlainRole(role)
+	if role == nil or (issecretvalue and issecretvalue(role)) or type(role) ~= "string" then
+		return nil;
+	end
+
+	return role;
+end
+
 function SexyInterrupter:GetSpecializationRoleCompat()
 	if GetSpecializationRole and GetSpecialization then
-		return GetSpecializationRole(GetSpecialization());
+		return SexyInterrupter:PlainRole(GetSpecializationRole(GetSpecialization()));
 	end
 
 	return nil;
@@ -384,7 +394,7 @@ function SexyInterrupter:UpdateOwnInterrupter()
 	interrupter.role = SexyInterrupter:GetSpecializationRoleCompat();
 
 	if not interrupter.role then
-		interrupter.role = UnitGroupRolesAssigned("player");
+		interrupter.role = SexyInterrupter:PlainRole(UnitGroupRolesAssigned("player")) or 'NONE';
 	end
 
 	if interrupter.classEN and interrupter.role ~= 'NONE' then
@@ -724,11 +734,11 @@ function SexyInterrupter:UpdateInterrupters()
 			interrupter.active = true;
 			interrupter.role = SexyInterrupter:GetSpecializationRoleCompat();
 		else
-			interrupter.role = SexyInterrupter:GetSpecializationRoleByIDCompat(fullname);
+			interrupter.role = SexyInterrupter:PlainRole(SexyInterrupter:GetSpecializationRoleByIDCompat(fullname));
 		end
 
 		if not interrupter.role then
-			interrupter.role = UnitGroupRolesAssigned(unit);
+			interrupter.role = SexyInterrupter:PlainRole(UnitGroupRolesAssigned(unit)) or 'NONE';
 		end
 
 		if not interrupter.classEN then
