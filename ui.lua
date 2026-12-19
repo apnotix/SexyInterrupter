@@ -608,11 +608,14 @@ local function CreateAlertCard(addon)
 	end
 
 	function c:UpdateMark()
-		local entry = self.cast and addon:GetKicklist(false);
-		local muted = entry and entry.spells[self.cast] == false;
+		-- ein geheimer Zaubername darf nicht als Schlüssel dienen ("table cannot be indexed with secret keys"): dann gilt er als unlesbar
+		local cast = self.cast;
+		if cast and issecretvalue and issecretvalue(cast) then cast = nil end
+		local entry = cast and addon:GetKicklist(false);
+		local muted = entry and entry.spells[cast] == false;
 
 		-- nur in Instanzen und mit lesbarem Zaubernamen
-		if self.cast and addon:InstanceInfo() and not self.previewing then
+		if cast and addon:InstanceInfo() and not self.previewing then
 			self.panel.mark.text:SetText(muted and L["Report again"] or L["Mute spell"]);
 			self.panel.mark:Show();
 		else
