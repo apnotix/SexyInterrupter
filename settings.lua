@@ -623,6 +623,11 @@ function SexyInterrupter:InitOptions()
     local function handler(msg, editbox)
         msg = strtrim(msg or '');
 
+        -- hide | show | toggle | list [Fenster]: Fenster ein-/ausblenden (gemeinsam in SexyEditMode)
+        local SEM = LibStub("SexyEditMode-1.0", true);
+
+        if SEM and SEM.SlashWindows and SEM:SlashWindows("SexyInterrupter", msg) then return end
+
         if msg == 'lock' then
             SexyInterrupter:LockFrame();
         elseif msg == 'kicklist' then

@@ -1,3 +1,4 @@
+- Console commands: `/si hide`, `/si show`, `/si toggle` and `/si list` hide, show or list the windows of the addon; add a window name (or part of it) to address a single window. Needs the new SexyEditMode.
 - Fix: "attempted to index a table that cannot be indexed with secret keys" (ui.lua, UpdateMark) when the spell name of a cast is a secret value: it counts as unreadable and the "Mute spell" button stays hidden.
 - Fix: "attempt to perform boolean test on a secret boolean value" (utils.lua) when a role comes back as a secret value from the game: the role is treated as unknown ('NONE') instead of erroring, in the own entry, the role change, the info sent to the group and the roster scan
 - The kick icon in the rows is less pale: your own (real) kick is drawn fully opaque, the guess from the class for other players at 80 % instead of 55 %
