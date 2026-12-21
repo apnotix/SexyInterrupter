@@ -54,6 +54,61 @@ do
 	end);
 end
 
+-- Eintrag für ein Gruppenmitglied aus den Einheitendaten anlegen oder auffrischen. Spieler ohne SexyInterrupter antworten nie auf
+-- "requestuser", ohne diesen Weg gäbe es für sie keinen Eintrag, und ihre Kicks würden weder angezeigt noch zugeordnet. Bekommt
+-- ein Eintrag später doch eine Antwort (ReceiveUserInformation), überschreibt die genauere Rolle/Klasse diese Werte.
+function SexyInterrupter:EnsureUnitEntry(unit, interrupter, name, realm)
+	local fullname = (realm and realm ~= "") and (name .. '-' .. realm) or name;
+	local class, classEN = UnitClass(unit);
+
+	if not classEN or (issecretvalue and issecretvalue(classEN)) then
+		return interrupter;
+	end
+
+	if not interrupter then
+		interrupter = {
+			name = name,
+			realm = realm,
+			fullname = fullname,
+			class = class,
+			classEN = classEN,
+			classColor = RAID_CLASS_COLORS[classEN],
+			cooldown = 0,
+			readyTime = 0,
+			inrange = true,
+			overrideprio = false,
+		};
+
+		tinsert(SI_Globals.interrupters, interrupter);
+	end
+
+	interrupter.level = UnitLevel(unit);   -- für die Kicks, die die Klasse ab einer Stufe hat (SI.classKicks)
+
+	-- Rolle/Klasse nur auffrischen, solange keine Addon-Antwort (talents) vorliegt
+	if interrupter.talents == nil then
+		interrupter.class = interrupter.class or class;
+		interrupter.classEN = interrupter.classEN or classEN;
+		interrupter.classColor = interrupter.classColor or RAID_CLASS_COLORS[classEN];
+		interrupter.role = SexyInterrupter:PlainRole(UnitGroupRolesAssigned(unit)) or interrupter.role or 'NONE';
+
+		if interrupter.classEN and interrupter.role ~= 'NONE' then
+			interrupter.canInterrupt = SexyInterrupter:GuessCanInterrupt(interrupter);
+		else
+			interrupter.canInterrupt = true;
+		end
+
+		if interrupter.role == 'HEALER' then
+			interrupter.prio = 3;
+		elseif interrupter.role == 'DAMAGER' then
+			interrupter.prio = 2;
+		elseif interrupter.role == 'TANK' then
+			interrupter.prio = 1;
+		end
+	end
+
+	return interrupter;
+end
+
 function SexyInterrupter:GROUP_ROSTER_UPDATE()
 	-- Reset everyone first, then re-establish the local player unconditionally
 	-- (UpdateOwnInterrupter recomputes canInterrupt for real, including
@@ -111,6 +166,10 @@ function SexyInterrupter:GROUP_ROSTER_UPDATE()
 				unresolved = true;
 			elseif realm ~= "" and realm ~= nil then
 				fullname = name .. '-' .. realm;
+			end
+
+			if nameKnown and unit ~= 'player' and not UnitIsUnit(unit, 'player') then
+				interrupter = SexyInterrupter:EnsureUnitEntry(unit, interrupter, name, realm);
 			end
 
 			if interrupter ~= nil then
@@ -526,6 +585,58 @@ end
 -- group content. Mirrors the SPELL_CAST_SUCCESS branch of the old handler.
 -- Zaubername -> Rang-1-ID der Familie (einmal aus den bekannten Familien aufgebaut,
 -- sprachunabhängig, da der Name vom Client kommt).
+-- Gemessene Abklingzeit: Kickt ein Mitspieler (lesbare Zauber-ID) erneut, bevor die angenommene Abklingzeit um ist, aber nicht
+-- früher als MIN_RATIO davon, ist seine echte Abklingzeit kürzer (Talente, Verkürzungen). Der Messwert gilt dann für ihn und diesen
+-- Zauber, nur bis zum /reload. Geratene Kicks (AttributeKick) setzen keinen Startzeitpunkt, damit ein falscher Treffer nichts verfälscht.
+local MIN_RATIO = 0.6
+local learnedCooldowns = {}
+
+local function LearnKey(interrupter, spellId)
+	return tostring(interrupter.fullname or interrupter.name) .. "#" .. tostring(spellId);
+end
+
+-- Abklingzeit des Kicks: gemessener Wert, sonst der angegebene Standardwert. measure = true nur bei sicher erkanntem Kick.
+function SexyInterrupter:KickCooldown(interrupter, spellId, base, now, measure)
+	local key = LearnKey(interrupter, spellId);
+	local previous = interrupter.abilities and interrupter.abilities[spellId];
+
+	if measure and previous and previous.startedAt then
+		local measured = now - previous.startedAt;
+
+		if measured >= base * MIN_RATIO and measured < (learnedCooldowns[key] or base) then
+			learnedCooldowns[key] = measured;
+
+			if self.debug then
+				DEFAULT_CHAT_FRAME:AddMessage(string.format("SI debug:   -> Abklingzeit von %s gemessen: %.1f s (Standard %s s)", tostring(interrupter.name), measured, tostring(base)), 1, 0.6, 0.4);
+			end
+		end
+	end
+
+	return learnedCooldowns[key] or base;
+end
+
+-- Kommt ein Mitspieler als Kicker in Frage? Nur wer in der Gruppe kicken kann und einen bereiten Kick hat (oder noch keinen
+-- gesehen hat).
+function SexyInterrupter:CouldKick(name, now)
+	local interrupter = SexyInterrupter:GetInterrupter(name);
+
+	if not interrupter or not interrupter.active or not interrupter.canInterrupt then
+		return false;
+	end
+
+	if interrupter.abilities and next(interrupter.abilities) then
+		for _, ability in pairs(interrupter.abilities) do
+			if (ability.readyTime or 0) <= now + 1 then
+				return true;
+			end
+		end
+
+		return false;
+	end
+
+	return true;
+end
+
 local function SpellNameOf(spellId)
 	if C_Spell and C_Spell.GetSpellName then
 		return C_Spell.GetSpellName(spellId);
@@ -680,10 +791,18 @@ function SexyInterrupter:UNIT_SPELLCAST_SUCCEEDED(...)
 		cooldownLeft = cooldownLeft - 15;
 	end
 
+	-- eigene Abklingzeit kommt echt aus SPELL_UPDATE_COOLDOWN; bei den anderen messen (nur bei einem echten Kick)
+	local castAt = GetTime();
+
+	if unitTarget ~= "player" then
+		cooldownLeft = SexyInterrupter:KickCooldown(interrupter, spellID, cooldownLeft, castAt, isKick);
+	end
+
 	interrupter.abilities = interrupter.abilities or {};
 	interrupter.abilities[spellID] = {
 		cooldown = cooldownLeft,
-		readyTime = GetTime() + cooldownLeft,
+		readyTime = castAt + cooldownLeft,
+		startedAt = isKick and unitTarget ~= "player" and castAt or nil,
 	};
 
 	-- Für den festen Rotationsmodus: dieser Spieler hat zuletzt gekickt.
@@ -814,23 +933,52 @@ function SexyInterrupter:AttributeKick(name, now)
 		return;
 	end
 
-	-- Welcher Zauber? Ein bekannter, der bereit war (oder gerade erst benutzt wurde), sonst der typische der Klasse.
+	-- Welcher Zauber? Ein schon gesehener, der bereit war, dann die Kicks der Klasse, die er noch nicht benutzt hat (Forever, SI.classKicks;
+	-- Tanks zuerst der niedrigere Kick, z. B. Schildschlag, alle anderen der höhere, z. B. Zuschlagen), sonst der typische der Klasse.
 	local spellId = nil;
+	local candidates, seen, known = {}, {}, false;
 
 	if interrupter.abilities and next(interrupter.abilities) then
-		for id, ability in pairs(interrupter.abilities) do
-			if (ability.readyTime or 0) <= now + 1 then
-				spellId = id;
-				break;
-			end
+		known = true;
+
+		local ids = {};
+
+		for id in pairs(interrupter.abilities) do
+			tinsert(ids, id);
 		end
 
+		table.sort(ids);
+
+		for _, id in ipairs(ids) do
+			seen[self.spellFamily[id] or id] = true;
+
+			if (interrupter.abilities[id].readyTime or 0) <= now + 1 then
+				tinsert(candidates, id);
+			end
+		end
+	end
+
+	local extras = self:PlaceholderKicks(interrupter, false, seen);
+
+	if interrupter.role ~= 'TANK' then
+		for i = 1, math.floor(#extras / 2) do
+			extras[i], extras[#extras - i + 1] = extras[#extras - i + 1], extras[i];
+		end
+	end
+
+	for _, id in ipairs(extras) do
+		tinsert(candidates, id);
+	end
+
+	spellId = candidates[1];
+
+	if not spellId then
 		-- alle bekannten Kicks liefen noch: dieser Kick war ein anderer, unbekannter Zauber - nicht zuordnen
-		if not spellId then
+		if known then
 			Why(string.format("Kick von %s nicht gezählt: alle bekannten Kicks laufen noch", tostring(name)));
 			return;
 		end
-	else
+
 		spellId = interrupter.classEN and self.defaultInterrupt and self.defaultInterrupt[strlower(interrupter.classEN)];
 	end
 
@@ -845,6 +993,8 @@ function SexyInterrupter:AttributeKick(name, now)
 		Why(string.format("Kick von %s nicht gezählt: keine Abklingzeit für Zauber %s bekannt", tostring(name), tostring(spellId)));
 		return;
 	end
+
+	cooldown = SexyInterrupter:KickCooldown(interrupter, spellId, cooldown, now, false);   -- gemessener Wert, aber hier nicht neu messen (geraten)
 
 	Why(string.format("Kick zugeordnet: %s, Zauber %s, Abklingzeit %s s", tostring(name), tostring(spellId), tostring(cooldown)));
 	interrupter.abilities = interrupter.abilities or {};
@@ -881,7 +1031,7 @@ function SexyInterrupter:MatchSecretKicks()
 		local names, count = {}, 0;
 
 		for _, cast in ipairs(secretCasts) do
-			if math.abs(cast.at - kick.at) <= PAIR_WINDOW and not names[cast.name] then
+			if math.abs(cast.at - kick.at) <= PAIR_WINDOW and not names[cast.name] and self:CouldKick(cast.name, now) then
 				names[cast.name] = true;
 				count = count + 1;
 			end

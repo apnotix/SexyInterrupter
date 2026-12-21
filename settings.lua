@@ -167,6 +167,17 @@ SI.defaultInterrupt = {
     priest = 15487,       -- Silence (Schatten)
 };
 
+-- Forever (Classic-Linie): welche Kicks eine Klasse hat und ab welcher Stufe (Familien-ID, Stufe). Ohne diese Liste zeigt ein Mitspieler nur den
+-- typischen Kick (defaultInterrupt), der Krieger also nur Pummel statt auch Schildschlag. Talent-Kicks (Priester Stille, Druide Wilde Attacke)
+-- stehen nicht drin: sie erscheinen erst, wenn der Spieler sie benutzt hat.
+SI.classKicks = {
+    warrior = { { 72, 12 }, { 6552, 38 } },   -- Schildschlag (Rang 1-3), Zuschlagen
+    rogue = { { 1766, 12 } },                 -- Tritt
+    mage = { { 2139, 24 } },                  -- Gegenzauber
+    shaman = { { 8042, 4 } },                 -- Erdschock
+    warlock = { { 19244, 36 } },              -- Zaubersperre (Teufelswache)
+};
+
 SI.unitCanInterrupt = {
     priest = {
         healer = false,
@@ -230,7 +241,7 @@ local defaults = {
 			ignoreHealer = false,
 			fixedRotation = false,
 			highlightOwn = true,
-            maxrows = 5,
+            maxrows = 8,
             minimapIcon = true
 		},
 		ui = {            

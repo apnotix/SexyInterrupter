@@ -2302,7 +2302,7 @@ function SexyInterrupter:UpdateInterrupterStatus(rows, editing)
 			local cooling = dataRow.cooldown > 0 and dataRow.readyTime - GetTime() > 0;
 
 			if interrupter.offline then
-				row.pill:Set("grey", L["offline"], pillSize);
+				row.pill:Hide();   -- das Offline-Symbol rechts in der Zeile reicht
 			elseif interrupter.dead then
 				row.pill:Set("lack", L["dead"], pillSize);
 			elseif cooling then

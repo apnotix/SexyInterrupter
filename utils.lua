@@ -471,6 +471,7 @@ function SexyInterrupter:GetCurrentInterrupters()
 
 		if interrupter.active and interrupter.canInterrupt and not soloDisabled and not ignored then
 			local hasAbilities = false;
+			local seenFamilies = {};
 
 			if interrupter.abilities then
 				-- Ränge desselben Zaubers (z. B. Pummel Rang 1/2) sind eine
@@ -508,17 +509,33 @@ function SexyInterrupter:GetCurrentInterrupters()
 					end
 				end
 
-				for _, row in pairs(byFamily) do
+				for family, row in pairs(byFamily) do
+					seenFamilies[family] = true;
 					tinsert(rows, row);
 				end
 			end
 
-			if not hasAbilities then
+			-- Weitere Kicks, die er haben muss, aber noch nicht benutzt hat (z. B. Schildschlag neben Zuschlagen): bereit, Symbol aus dem Zauber
+			local isOwn = interrupter.fullname == ownFullname;
+			local extras, onlyExtras = self:PlaceholderKicks(interrupter, isOwn, seenFamilies);
+
+			for _, extra in ipairs(extras) do
+				hasAbilities = true;
+				tinsert(rows, {
+					interrupter = interrupter,
+					spellId = extra,
+					assumed = (not isOwn) and true or nil,   -- dein eigener Kick ist echt, nur die Schätzung für andere ist gedämpft
+					cooldown = 0,
+					readyTime = 0,
+				});
+			end
+
+			if not hasAbilities and not onlyExtras then
 				-- Noch kein Kick gesehen: das Symbol kommt aus der Klasse (assumed), der Cooldown ist unbekannt (bereit)
 				local assumed = interrupter.classEN and self.defaultInterrupt and self.defaultInterrupt[strlower(interrupter.classEN)];
 
 				-- Der eigene Eintrag zeigt den Kick, den du wirklich gelernt hast (nicht den typischen der Klasse)
-				local ownKick = interrupter.fullname == ownFullname and self:OwnKickSpell() or nil;
+				local ownKick = isOwn and self:OwnKickSpell() or nil;
 
 				if ownKick then
 					assumed = ownKick;
@@ -615,9 +632,43 @@ function SexyInterrupter:GetCurrentInterrupters()
 		end
 	end
 
+	-- Gleiche Priorität: nach Spieler (Name), dann nach Zauber-ID. Ohne diese Reihenfolge wären zwei Spieler "gleich" und die Kicks
+	-- desselben Spielers dazwischen verstreut (Syntux, Wenokah, Syntux).
+	local function PrioLess(a, b)
+		local ia, ib = a.interrupter, b.interrupter;
+		local pa, pb = ia.overridedprio or ia.prio or 9, ib.overridedprio or ib.prio or 9;
+
+		if pa ~= pb then
+			return pa < pb;
+		end
+
+		local na, nb = ia.fullname or ia.name or "", ib.fullname or ib.name or "";
+
+		if na ~= nb then
+			return na < nb;
+		end
+
+		return (a.spellId or 0) < (b.spellId or 0);
+	end
+
 	table.sort(rows, fixedCompare or function(a, b)
 		local ia, ib = a.interrupter, b.interrupter;
 		local retVal = false;
+
+		-- Zwei Kicks desselben Spielers: bereiter zuerst, dann der früher bereite, sonst nach Zauber-ID (feste Reihenfolge,
+		-- sonst wechselten sie bei jedem Aktualisieren die Plätze)
+		if ia == ib then
+			local ra, rb = a.readyTime or 0, b.readyTime or 0;
+
+			if ra ~= rb then
+				if ra == 0 then return true; end
+				if rb == 0 then return false; end
+
+				return ra < rb;
+			end
+
+			return (a.spellId or 0) < (b.spellId or 0);
+		end
 
 		if ia.offline then
 			retVal = false;
@@ -639,7 +690,7 @@ function SexyInterrupter:GetCurrentInterrupters()
 							else
 								if a.readyTime > 0 then
 									if a.readyTime == b.readyTime then
-										retVal = (ia.overridedprio or ia.prio) < (ib.overridedprio or ib.prio);
+										retVal = PrioLess(a, b);
 									else
 										retVal = a.readyTime < b.readyTime;
 									end
@@ -647,7 +698,7 @@ function SexyInterrupter:GetCurrentInterrupters()
 									if b.readyTime > 0 then
 										retVal = true;
 									else
-										retVal = (ia.overridedprio or ia.prio) < (ib.overridedprio or ib.prio);
+										retVal = PrioLess(a, b);
 									end
 								end
 							end
@@ -659,6 +710,29 @@ function SexyInterrupter:GetCurrentInterrupters()
 
 		return retVal;
 	end)
+
+	-- Die Kicks eines Spielers stehen zusammen: der Spieler steht dort, wo sein bester Kick steht (die Reihenfolge von oben), seine weiteren
+	-- Kicks direkt darunter. Sonst trennt ein laufender Kick (oder der Rotationsmodus) die beiden Zeilen eines Spielers.
+	do
+		local byPlayer, placed, grouped = {}, {}, {};
+
+		for _, row in ipairs(rows) do
+			byPlayer[row.interrupter] = byPlayer[row.interrupter] or {};
+			tinsert(byPlayer[row.interrupter], row);
+		end
+
+		for _, row in ipairs(rows) do
+			if not placed[row.interrupter] then
+				placed[row.interrupter] = true;
+
+				for _, own in ipairs(byPlayer[row.interrupter]) do
+					tinsert(grouped, own);
+				end
+			end
+		end
+
+		rows = grouped;
+	end
 
 	for cx, row in pairs(rows) do
 		row.sortpos = cx;
@@ -1404,6 +1478,57 @@ function SexyInterrupter:StartCastTimer(bar, unit, channel)
 	end
 
 	return dur, isChannel;
+end
+
+-- Kicks, die ein Spieler hat, aber noch nicht benutzt hat (seen = schon vorhandene Familien). Eigener Spieler: alle Familien, die du wirklich
+-- gelernt hast. Andere: auf Forever die Kicks der Klasse bis zu seiner Stufe (SI.classKicks), sonst keine (dann gilt der typische Kick).
+-- Zweites Ergebnis true: die Klasse ist bekannt, aber der Spieler hat (noch) keinen Kick, also keine Platzhalter-Zeile.
+local function IsForeverClient()
+	local toc = select(4, GetBuildInfo());
+
+	if toc == 16001 then
+		return true;
+	end
+
+	return WOW_PROJECT_ID and WOW_PROJECT_MAINLINE and WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE or false;
+end
+
+function SexyInterrupter:PlaceholderKicks(interrupter, isOwn, seen)
+	local out = {};
+
+	if isOwn then
+		if IsSpellKnown then
+			for _, spellId in ipairs(self.interruptSpells) do
+				local family = self.spellFamily[spellId] or spellId;
+
+				if not seen[family] and self:KnowsSpell(spellId) then
+					seen[family] = true;
+					tinsert(out, spellId);
+				end
+			end
+		end
+
+		return out, false;
+	end
+
+	local list = IsForeverClient() and interrupter.classEN and self.classKicks[strlower(interrupter.classEN)];
+
+	if not list then
+		return out, false;
+	end
+
+	local level = tonumber(interrupter.level);
+
+	for _, kick in ipairs(list) do
+		local family = self.spellFamily[kick[1]] or kick[1];
+
+		if not seen[family] and (not level or level >= kick[2]) then
+			seen[family] = true;
+			tinsert(out, kick[1]);
+		end
+	end
+
+	return out, #out == 0 and level ~= nil;
 end
 
 -- Der eigene Kick: der erste bekannte Zauber aus SI.interruptSpells (auch im Pet-Zauberbuch), gemerkt bis SPELLS_CHANGED
