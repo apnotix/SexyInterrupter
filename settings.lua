@@ -17,7 +17,7 @@ local function GetSIAddOnMetadata(name, field)
 	return nil
 end
 
-SI.Version = GetSIAddOnMetadata("SexyInterrupter", "Version") or "3.0.63";
+SI.Version = GetSIAddOnMetadata("SexyInterrupter", "Version") or "3.0.64";
 
 SI.outputchannels = {
     ['SAY'] = 'SAY',    
