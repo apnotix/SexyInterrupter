@@ -222,6 +222,11 @@ end
 local function NoSpace(text) return (tostring(text or ""):gsub("%s", "")); end
 
 function SexyInterrupter:GetInterrupter(name, realm)
+	-- UnitName() liefert beim Laden oder beim Zonenwechsel kurz nil: dann gibt es (noch) keinen Eintrag
+	if type(name) ~= "string" then
+		return nil;
+	end
+
 	if realm then
 		name = name .. '-' .. realm;
 	end
