@@ -1,3 +1,4 @@
+- Fix: "attempt to index local 'name' (a nil value)" in `GetInterrupter` (utils.lua) when the game does not know a player name yet (loading screen, zone change, cooldown event right after login): no entry is returned instead of an error.
 - The default of "Max rows of interrupters" is 8 instead of 5 (only for new profiles; with several kicks per player the rows fill up faster).
 - The "offline" label in the interrupter list is gone: the disconnect icon at the right of the row is enough.
 - Fix: a kick of a player without the addon that is matched in combat (unreadable spell) no longer always counts as the class's typical kick: a warrior's Shield Bash is tracked as well. Among the kicks he has not been seen using yet, tanks get the lower one first (Shield Bash), everyone else the higher one (Pummel); a kick already running is skipped.
